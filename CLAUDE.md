@@ -54,8 +54,8 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 
 ## Base de datos (Supabase)
 - Cada tabla: `id uuid`, `user_id uuid default auth.uid()`, RLS con la política `"solo propietario"` y **`grant select, insert, update, delete … to authenticated`**. Los proyectos nuevos de Supabase NO dan permisos automáticos a la API: sin el GRANT, las consultas fallan con *permission denied* y la app sale vacía.
-- Las migraciones nuevas van en `supabase/migrations/000N_nombre.sql` (la siguiente es la **0009**). Recuérdale al usuario que tiene que ejecutarlas en el SQL Editor; no hay CLI de Supabase conectada.
-- Tablas: `events`, `tasks`, `notes` (con `fts` en español), `transactions` (`kind`: gasto | ingreso | ahorro | inversion; ahorro e inversión NO son gasto), `finance_balances` (saldos de partida, ver `src/lib/balances.ts`), `recurring_transactions` (gastos fijos; los genera `ensureRecurring` en `src/lib/recurring.ts` al abrir Finanzas o el Resumen), `shopping_items`, `google_accounts`, `garmin_accounts`, `workouts`, `exercises`, `workout_sets`, `training_plan`.
+- Las migraciones nuevas van en `supabase/migrations/000N_nombre.sql` (la siguiente es la **0010**). Recuérdale al usuario que tiene que ejecutarlas en el SQL Editor; no hay CLI de Supabase conectada.
+- Tablas: `events`, `tasks`, `notes` (con `fts` en español), `transactions` (`kind`: gasto | ingreso | ahorro | inversion; ahorro e inversión NO son gasto; `from_savings` = gasto pagado con lo ahorrado: cuenta como gasto pero resta del ahorro, no de la cuenta), `finance_balances` (saldos de partida, ver `src/lib/balances.ts`), `recurring_transactions` (gastos fijos; los genera `ensureRecurring` en `src/lib/recurring.ts` al abrir Finanzas o el Resumen), `shopping_items`, `google_accounts`, `garmin_accounts`, `workouts`, `exercises`, `workout_sets`, `training_plan`.
 - Para probar una migración: Postgres en Docker con un esquema `auth` simulado (`auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`, roles `authenticated`/`anon`).
 - `supabase/import_*.sql` lleva **datos personales**: está en `.gitignore`. No lo subas nunca.
 

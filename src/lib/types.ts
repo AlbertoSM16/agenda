@@ -57,6 +57,8 @@ export interface Transaction {
   date: string;
   payment_method: string | null;
   recurring_id?: string | null;
+  /** Gasto pagado con lo ahorrado: cuenta como gasto pero sale del ahorro, no de la cuenta. */
+  from_savings?: boolean;
 }
 
 /** Gasto fijo mensual (alquiler, gimnasio…). */

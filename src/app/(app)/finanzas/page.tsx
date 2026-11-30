@@ -61,8 +61,10 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
   const expense = sum("gasto");
   const savings = sum("ahorro");
   const invested = sum("inversion");
+  // Gastos pagados con lo ahorrado: son gasto, pero no salen de la cuenta sino del ahorro.
+  const fromSavings = all.filter((t) => t.kind === "gasto" && t.from_savings).reduce((s, t) => s + t.amount, 0);
   // Ahorro e inversión no son gasto, pero sí salen de la cuenta.
-  const available = income - expense - savings - invested;
+  const available = income - (expense - fromSavings) - savings - invested;
 
   const byCat = new Map<string, number>();
   for (const t of all) if (t.kind === "gasto") byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
@@ -105,9 +107,10 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
         </div>
         <Kpi label="Ingresos" accent="emerald" icon={<ArrowUpRight className="h-4 w-4" />} value={<span className="text-emerald-600">{eur(income)}</span>} />
         <Kpi label="Gastos" accent="rose" icon={<ArrowDownRight className="h-4 w-4" />} value={<span className="text-red-600">{eur(expense)}</span>}
-          hint={`Media diaria ${eur(expense / Math.max(daysElapsed, 1))}`} />
+          hint={fromSavings > 0 ? `${eur(fromSavings)} del ahorro` : `Media diaria ${eur(expense / Math.max(daysElapsed, 1))}`} />
         <Kpi label="Ahorrado" accent="sky" icon={<PiggyBank className="h-4 w-4" />} value={<span className="text-sky-600">{eur(savings)}</span>}
-          extra={income > 0 ? `${Math.round((savings / income) * 100)}% ingresos` : undefined} />
+          extra={income > 0 ? `${Math.round((savings / income) * 100)}% ingresos` : undefined}
+          hint={fromSavings > 0 ? `−${eur(fromSavings)} en gastos` : undefined} />
         <Kpi label="Invertido" accent="violet" icon={<LineChart className="h-4 w-4" />} value={<span className="text-violet-600">{eur(invested)}</span>}
           extra={income > 0 ? `${Math.round((invested / income) * 100)}% ingresos` : undefined} />
       </div>
@@ -163,7 +166,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <form id="nuevo" action={saveTransaction} className="card h-fit flex flex-col gap-4 lg:col-span-5" key={editing?.id ?? "new"}>
+        <form id="nuevo" action={saveTransaction} className="group card h-fit flex flex-col gap-4 lg:col-span-5" key={editing?.id ?? "new"}>
           <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
             <Receipt className="h-4 w-4 text-gray-400" /> {editing ? "Editar movimiento" : "Registrar movimiento"}
           </h2>
@@ -179,6 +182,14 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
               </label>
             ))}
           </div>
+          {/* Solo se ve con "Gasto" marcado (sin JavaScript, con :has). */}
+          <label className="hidden cursor-pointer items-start gap-3 rounded-xl border border-gray-200 bg-surface p-3 group-has-[[name=kind][value=gasto]:checked]:flex">
+            <input type="checkbox" name="from_savings" defaultChecked={!!editing?.from_savings} className="check mt-0.5" />
+            <span className="text-sm">
+              <span className="flex items-center gap-1.5 font-medium text-gray-900"><PiggyBank className="h-4 w-4 text-sky-600" /> Pagado con lo ahorrado</span>
+              <span className="mt-0.5 block text-xs text-gray-500">Cuenta como gasto, pero se descuenta de lo ahorrado y no de la cuenta. Para regalos, viajes…</span>
+            </span>
+          </label>
           <Field label="Concepto">
             <input className="input" name="description" defaultValue={editing?.description ?? ""} placeholder="Ej. Compra Mercadona, Spotify…" />
           </Field>
@@ -373,6 +384,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                     <td className="px-2 py-3">
                       <p className="flex items-center gap-1.5 font-medium text-gray-900">
                         {t.recurring_id && <Repeat className="h-3 w-3 shrink-0 text-emerald-600" aria-label="Gasto fijo" />}
+                        {t.from_savings && <PiggyBank className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-label="Pagado con lo ahorrado" />}
                         {t.description || t.category}
                       </p>
                       <p className="text-xs text-gray-400 sm:hidden">{t.category}</p>
@@ -381,7 +393,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                     <td className="hidden px-2 py-3 sm:table-cell">
                       <Link href={`${base}&cat=${encodeURIComponent(t.category)}`} className="rounded-md border border-gray-200 bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700 hover:text-gray-900">{t.category}</Link>
                     </td>
-                    <td className={`hidden px-2 py-3 font-mono text-xs md:table-cell ${KINDS[t.kind].color}`}>{KINDS[t.kind].label}</td>
+                    <td className={`hidden px-2 py-3 font-mono text-xs md:table-cell ${KINDS[t.kind].color}`}>{KINDS[t.kind].label}{t.from_savings && <span className="block text-[10px] text-sky-600">con ahorro</span>}</td>
                     <td className={`whitespace-nowrap px-2 py-3 text-right font-mono font-semibold ${KINDS[t.kind].color}`}>{KINDS[t.kind].sign}{eur(t.amount)}</td>
                     <td className="px-2 py-3">
                       <div className="flex justify-end gap-1">

@@ -33,7 +33,7 @@ export default async function Dashboard() {
   const [events, tasks, txs, lastTxs, shopping, trainings, plan, bal] = await Promise.all([
     supabase.from("events").select("*").gte("starts_at", today).lt("starts_at", addDays(today, 8)).order("starts_at"),
     supabase.from("tasks").select("*").not("due_date", "is", null).lte("due_date", addDays(today, 7)).order("due_date"),
-    supabase.from("transactions").select("kind,amount").gte("date", pay.start).lt("date", pay.end),
+    supabase.from("transactions").select("kind,amount,from_savings").gte("date", pay.start).lt("date", pay.end),
     supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(5),
     supabase.from("shopping_items").select("estimated_price").eq("status", "pendiente"),
     supabase.from("workouts").select("id,sport,title,started_at,duration_s,distance_m").gte("started_at", since).order("started_at"),
@@ -61,7 +61,9 @@ export default async function Dashboard() {
   const savings = sum("ahorro");
   const invested = sum("inversion");
   // Ahorro e inversión no son gasto, pero sí salen de la cuenta.
-  const available = income - expense - savings - invested;
+  // Los gastos pagados con lo ahorrado no salen de la cuenta.
+  const fromSavings = month.filter((t) => t.kind === "gasto" && t.from_savings).reduce((s, t) => s + Number(t.amount), 0);
+  const available = income - (expense - fromSavings) - savings - invested;
   const savingRate = income > 0 ? Math.round(((savings + invested) / income) * 100) : null;
   const shop = (shopping.data ?? []) as Pick<ShoppingItem, "estimated_price">[];
   const shopTotal = shop.reduce((s, i) => s + Number(i.estimated_price ?? 0), 0);

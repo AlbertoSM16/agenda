@@ -160,9 +160,11 @@ function kindOf(fd: FormData) {
 export async function saveTransaction(fd: FormData) {
   const amount = required(num(fd, "amount"), "importe");
   if (amount <= 0) throw new Error("El importe debe ser mayor que 0");
+  const kind = kindOf(fd);
   await save("transactions", fd, {
-    kind: kindOf(fd),
+    kind,
     amount,
+    from_savings: kind === "gasto" && fd.get("from_savings") === "on",
     category: str(fd, "category") ?? "Otros",
     description: str(fd, "description"),
     date: str(fd, "date") ?? todayISO(),
