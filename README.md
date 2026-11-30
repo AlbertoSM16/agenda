@@ -60,6 +60,19 @@ Notas:
 - La sincronización va de la agenda a Google. Los cambios que hagas directamente en Google no vuelven a la agenda. Si borras un evento en Google y luego lo editas en la agenda, se vuelve a crear.
 - El aviso "Predeterminado de Google" usa los avisos por defecto de tu calendario. Puedes elegir "Sin aviso" o desde "a la hora del evento" hasta "1 semana antes".
 
+### Recordatorios del iPhone
+
+Cada tarea pendiente tiene un botón 🔔 **Recordatorio**. Desde el iPhone (o el iPad o el Mac) abre la app **Atajos** y crea el recordatorio con el título, las notas, la prioridad y un aviso a las 9:00 del día de la tarea. Es en un solo sentido: si luego cambias o completas la tarea en la agenda, el recordatorio no cambia.
+
+Hay que crear el atajo una sola vez, en la app **Atajos → +**, con el nombre exacto **Agenda a Recordatorios**:
+1. **Obtener diccionario de** → *Entrada del atajo*.
+2. **Obtener valor del diccionario**: clave `titulo`. Repite con `notas`, `fecha` y `prioridad` (cuatro acciones).
+3. **Obtener fechas de** → el valor de `fecha`.
+4. **Añadir recordatorio nuevo**: título = `titulo`. Pulsa *Más* y pon aviso = *Fechas*, notas = `notas` y la lista que quieras.
+5. (Opcional) **Mostrar notificación** "Recordatorio creado".
+
+La primera vez, iOS te pedirá permiso para abrir Atajos desde Safari y para acceder a Recordatorios.
+
 ## 5. Entrenamientos y Garmin
 
 La sección **🏃 Entrenos** guarda tus sesiones de bici, carrera, gimnasio y natación:

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { todayISO } from "./format";
 import { deleteGoogleEvent, googleSession, revokeToken, upsertGoogleEvent } from "./google";
-import type { AgendaEvent } from "./types";
+import { isKind, type AgendaEvent } from "./types";
 import { back, num, required, str, withParam } from "./form";
 
 const TABLES = ["events", "tasks", "notes", "transactions", "recurring_transactions", "shopping_items", "workouts", "exercises"] as const;
@@ -152,11 +152,16 @@ export async function saveNote(fd: FormData) {
 
 // ---------- Finanzas ----------
 
+function kindOf(fd: FormData) {
+  const k = str(fd, "kind");
+  return isKind(k) ? k : "gasto";
+}
+
 export async function saveTransaction(fd: FormData) {
   const amount = required(num(fd, "amount"), "importe");
   if (amount <= 0) throw new Error("El importe debe ser mayor que 0");
   await save("transactions", fd, {
-    kind: (["ingreso", "ahorro"] as const).find((k) => k === str(fd, "kind")) ?? "gasto",
+    kind: kindOf(fd),
     amount,
     category: str(fd, "category") ?? "Otros",
     description: str(fd, "description"),
@@ -171,7 +176,7 @@ export async function saveRecurring(fd: FormData) {
   const day = Math.trunc(num(fd, "day_of_month") ?? 1);
   const start = str(fd, "start_month");
   await save("recurring_transactions", fd, {
-    kind: (["ingreso", "ahorro"] as const).find((k) => k === str(fd, "kind")) ?? "gasto",
+    kind: kindOf(fd),
     amount,
     description: required(str(fd, "description"), "concepto"),
     category: str(fd, "category") ?? "Otros",
@@ -179,6 +184,22 @@ export async function saveRecurring(fd: FormData) {
     day_of_month: Math.min(31, Math.max(1, day)),
     ...(start && /^\d{4}-\d{2}$/.test(start) ? { start_month: `${start}-01` } : {}),
   }, "/finanzas");
+}
+
+/** Fija (o corrige) los saldos de partida: cuenta, ahorro e inversión al empezar el día `as_of`. */
+export async function saveBalances(fd: FormData) {
+  const asOf = str(fd, "as_of");
+  const supabase = await createClient();
+  const { error } = await supabase.from("finance_balances").upsert({
+    as_of: asOf && /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? asOf : todayISO(),
+    cash: num(fd, "cash") ?? 0,
+    savings: num(fd, "savings") ?? 0,
+    investment: num(fd, "investment") ?? 0,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "user_id" });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+  redirect(back(fd, "/finanzas"));
 }
 
 // ---------- Compras ----------

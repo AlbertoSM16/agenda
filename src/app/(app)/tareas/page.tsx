@@ -1,5 +1,7 @@
 import { dbError } from "@/lib/db";
 import Link from "next/link";
+import { BellPlus } from "lucide-react";
+import { reminderUrl } from "@/lib/reminders";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDate, todayISO } from "@/lib/format";
 import { PRIORITIES, type Task } from "@/lib/types";
@@ -89,6 +91,11 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
                       </div>
                     </div>
                     <div className="flex gap-1">
+                      {!done && (
+                        <a href={reminderUrl(t)} className="btn btn-sm" title="Crear en Recordatorios del iPhone" aria-label="Crear en Recordatorios del iPhone">
+                          <BellPlus className="h-3.5 w-3.5 text-sky-400" /><span className="hidden sm:inline">Recordatorio</span>
+                        </a>
+                      )}
                       <Link href={`${back}&edit=${t.id}`} className="btn btn-sm">Editar</Link>
                       <DeleteButton table="tasks" id={t.id} back={back} />
                     </div>

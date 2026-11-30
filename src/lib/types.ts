@@ -50,7 +50,7 @@ export interface Note {
 
 export interface Transaction {
   id: string;
-  kind: "gasto" | "ingreso" | "ahorro";
+  kind: "gasto" | "ingreso" | "ahorro" | "inversion";
   amount: number;
   category: string;
   description: string | null;
@@ -101,12 +101,27 @@ export const EXPENSE_CATEGORIES = [
   "Ocio", "Salud", "Ropa", "Tecnología", "Suscripciones", "Regalos", "Formación", "Compras", "Otros",
 ];
 export const INCOME_CATEGORIES = ["Nómina", "Freelance", "Ventas", "Regalos", "Intereses", "Otros"];
-export const SAVINGS_CATEGORIES = ["Ahorro común", "Inversión", "Fondo de emergencia"];
+export const SAVINGS_CATEGORIES = ["Ahorro común", "Fondo de emergencia"];
+export const INVESTMENT_CATEGORIES = ["ETF / fondos", "Acciones", "Plan de pensiones", "Cripto"];
+
+/** Tipos de movimiento, en el orden en que se muestran. */
+export const KIND_LIST = ["gasto", "ingreso", "ahorro", "inversion"] as const;
+export const isKind = (s: string | null | undefined): s is Transaction["kind"] =>
+  !!s && (KIND_LIST as readonly string[]).includes(s);
+
+/** Saldos de partida (cuadre): lo que había al empezar el día `as_of`. */
+export interface FinanceBalances {
+  as_of: string;
+  cash: number;
+  savings: number;
+  investment: number;
+}
 
 export const KINDS = {
   gasto: { label: "Gasto", plural: "Gastos", sign: "−", color: "text-rose-400" },
   ingreso: { label: "Ingreso", plural: "Ingresos", sign: "+", color: "text-emerald-400" },
   ahorro: { label: "Ahorro", plural: "Ahorro", sign: "→", color: "text-sky-400" },
+  inversion: { label: "Inversión", plural: "Inversión", sign: "↗", color: "text-violet-400" },
 } as const;
 
 // ---------- Entrenamientos ----------

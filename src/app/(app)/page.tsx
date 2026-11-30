@@ -9,6 +9,7 @@ import {
 } from "@/lib/types";
 import { toggleTask } from "@/lib/actions";
 import { ensureRecurring } from "@/lib/recurring";
+import { loadBalances } from "@/lib/balances";
 import { currentPeriodYm, loadPaydays, period, periodLabel } from "@/lib/periods";
 import { CardTitle, DbError, Empty, Kpi, PageHeader } from "@/components/ui";
 
@@ -29,7 +30,7 @@ export default async function Dashboard() {
   ]);
   const pay = period(currentPeriodYm(paydays, today), paydays, today);
 
-  const [events, tasks, txs, lastTxs, shopping, trainings, plan] = await Promise.all([
+  const [events, tasks, txs, lastTxs, shopping, trainings, plan, bal] = await Promise.all([
     supabase.from("events").select("*").gte("starts_at", today).lt("starts_at", addDays(today, 8)).order("starts_at"),
     supabase.from("tasks").select("*").not("due_date", "is", null).lte("due_date", addDays(today, 7)).order("due_date"),
     supabase.from("transactions").select("kind,amount").gte("date", pay.start).lt("date", pay.end),
@@ -37,6 +38,7 @@ export default async function Dashboard() {
     supabase.from("shopping_items").select("estimated_price").eq("status", "pendiente"),
     supabase.from("workouts").select("id,sport,title,started_at,duration_s,distance_m").gte("started_at", since).order("started_at"),
     supabase.from("training_plan").select("*"),
+    loadBalances(supabase),
   ]);
 
   // Agenda
@@ -57,8 +59,10 @@ export default async function Dashboard() {
   const income = sum("ingreso");
   const expense = sum("gasto");
   const savings = sum("ahorro");
-  const available = income - expense - savings;
-  const savingRate = income > 0 ? Math.round(((income - expense) / income) * 100) : null;
+  const invested = sum("inversion");
+  // Ahorro e inversión no son gasto, pero sí salen de la cuenta.
+  const available = income - expense - savings - invested;
+  const savingRate = income > 0 ? Math.round(((savings + invested) / income) * 100) : null;
   const shop = (shopping.data ?? []) as Pick<ShoppingItem, "estimated_price">[];
   const shopTotal = shop.reduce((s, i) => s + Number(i.estimated_price ?? 0), 0);
 
@@ -79,7 +83,7 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <DbError message={dbError(payRes, recRes, events, tasks, txs, lastTxs, shopping, trainings, plan)} />
+      <DbError message={dbError(payRes, recRes, events, tasks, txs, lastTxs, shopping, trainings, plan, bal.res, bal.movRes ?? {})} />
       <PageHeader title="Resumen general">
         <QuickAction href={`/calendario?day=${today}`} color="indigo" label="Evento" />
         <QuickAction href="/finanzas#nuevo" color="emerald" label="Movimiento €" />
@@ -91,8 +95,10 @@ export default async function Dashboard() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6">
         <Kpi
           href="/finanzas" accent="emerald" label="Balance de la nómina" icon={<TrendingUp className="h-4 w-4" />}
-          value={eur(available)} extra={savingRate !== null ? `${savingRate >= 0 ? "+" : ""}${savingRate}% ahorro` : undefined}
-          hint={`${periodLabel(pay)} · ingresos ${eur(income)} · gastos ${eur(expense)}${savings ? ` · ahorrado ${eur(savings)}` : ""}`}
+          value={eur(available)} extra={savingRate ? `${savingRate}% ahorrado` : undefined}
+          hint={bal.current
+            ? `En cuenta ${eur(bal.current.cash)} · ahorrado ${eur(bal.current.savings)} · invertido ${eur(bal.current.investment)}`
+            : `${periodLabel(pay)} · ingresos ${eur(income)} · gastos ${eur(expense)}${savings + invested ? ` · ahorro e inversión ${eur(savings + invested)}` : ""}`}
         />
         <Kpi
           href="/calendario" accent="indigo" label="Eventos hoy" icon={<Clock className="h-4 w-4" />}
