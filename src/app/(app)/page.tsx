@@ -109,7 +109,7 @@ export default async function Dashboard() {
           href="/entrenos" accent="amber" label="Entrenamiento hoy" icon={<Flame className="h-4 w-4" />}
           value={<span className="font-sans text-xl">{todayDone[0]?.title ?? todayPlan?.title ?? "Sin plan"}</span>}
           extra={todayDone.length ? "✓ hecho" : WEEKDAYS[todayIdx]}
-          hint={<>{todayPlan?.details ?? (planDays.length ? "Día libre" : "Define tu plan semanal en Entrenamiento")} · <span className="font-mono text-amber-400">{weekWs.length}{plannedSessions ? `/${plannedSessions}` : ""}</span> esta semana</>}
+          hint={<>{todayPlan?.details ?? (planDays.length ? "Día libre" : "Define tu plan semanal en Entrenamiento")} · <span className="font-mono text-gray-600">{weekWs.length}{plannedSessions ? `/${plannedSessions}` : ""}</span> esta semana</>}
         />
       </div>
 
@@ -126,10 +126,10 @@ export default async function Dashboard() {
                   const past = e.starts_at.slice(0, 16) < now;
                   return (
                     <Link key={e.id} href={`/calendario?month=${ym}&edit=${e.id}`}
-                      className={`flex items-center justify-between gap-2.5 rounded-xl border p-2.5 transition-colors ${past ? "border-slate-800/60 bg-slate-950/60 opacity-60" : "border-slate-800/80 bg-slate-850/90 hover:border-indigo-500/40"}`}>
+                      className={`flex items-center justify-between gap-2.5 rounded-xl border p-2.5 transition-colors ${past ? "border-gray-200 bg-surface opacity-60" : "border-gray-200 bg-surface hover:border-gray-200"}`}>
                       <span className="flex min-w-0 items-center gap-2.5">
-                        <span className="font-mono text-[11px] text-indigo-300">{fmtTime(e.starts_at)}</span>
-                        <span className={`truncate text-xs ${past ? "text-slate-500 line-through" : "text-slate-200"}`}>{e.title}</span>
+                        <span className="font-mono text-[11px] text-gray-900">{fmtTime(e.starts_at)}</span>
+                        <span className={`truncate text-xs ${past ? "text-gray-400 line-through" : "text-gray-900"}`}>{e.title}</span>
                       </span>
                       <span className={`badge shrink-0 ${EVENT_TYPES[e.type].color}`}>{EVENT_TYPES[e.type].label}</span>
                     </Link>
@@ -142,10 +142,10 @@ export default async function Dashboard() {
                       <input type="hidden" name="id" value={t.id} />
                       <input type="hidden" name="done" value={done ? "0" : "1"} />
                       <input type="hidden" name="back" value="/" />
-                      <button className={`flex w-full items-center justify-between gap-2.5 rounded-xl border p-2.5 text-left transition-colors ${done ? "border-slate-800/60 bg-slate-950/60 opacity-60" : "border-slate-800/80 bg-slate-850/90 hover:border-indigo-500/40"}`}>
+                      <button className={`flex w-full items-center justify-between gap-2.5 rounded-xl border p-2.5 text-left transition-colors ${done ? "border-gray-200 bg-surface opacity-60" : "border-gray-200 bg-surface hover:border-gray-200"}`}>
                         <span className="flex min-w-0 items-center gap-2.5">
-                          <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${done ? "border-indigo-500 bg-indigo-500 text-white" : "border-slate-600"}`}>{done && "✓"}</span>
-                          <span className={`truncate text-xs ${done ? "text-slate-500 line-through" : "text-slate-200"}`}>{t.title}</span>
+                          <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${done ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300"}`}>{done && "✓"}</span>
+                          <span className={`truncate text-xs ${done ? "text-gray-400 line-through" : "text-gray-900"}`}>{t.title}</span>
                         </span>
                         <span className={`badge shrink-0 ${PRIORITIES[t.priority].color}`}>Tarea</span>
                       </button>
@@ -155,13 +155,13 @@ export default async function Dashboard() {
               </div>
             )}
           </div>
-          <div className="mt-4 border-t border-slate-800/80 pt-3">
-            <div className="flex items-center justify-between text-xs text-slate-400">
+          <div className="mt-4 border-t border-gray-200 pt-3">
+            <div className="flex items-center justify-between text-xs text-gray-500">
               <span>Progreso del día</span>
-              <span className="font-mono text-indigo-300">{dayProgress}%</span>
+              <span className="font-mono text-gray-900">{dayProgress}%</span>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800">
-              <div className="h-full rounded-full bg-indigo-500" style={{ width: `${dayProgress}%` }} />
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
+              <div className="h-full rounded-full bg-gray-900" style={{ width: `${dayProgress}%` }} />
             </div>
           </div>
         </section>
@@ -175,10 +175,10 @@ export default async function Dashboard() {
             ) : (
               <div className="space-y-2.5">
                 {((lastTxs.data ?? []) as Transaction[]).map((t) => (
-                  <div key={t.id} className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-slate-850/90 px-3 py-2">
+                  <div key={t.id} className="flex items-center justify-between rounded-xl border border-gray-200 bg-surface px-3 py-2">
                     <div className="min-w-0 pr-2">
-                      <p className="truncate text-xs font-medium text-slate-200">{t.description || t.category}</p>
-                      <span className="text-[10px] capitalize text-slate-400">{t.category} · {fmtDate(t.date, { day: "2-digit", month: "short" })}</span>
+                      <p className="truncate text-xs font-medium text-gray-900">{t.description || t.category}</p>
+                      <span className="text-[10px] capitalize text-gray-500">{t.category} · {fmtDate(t.date, { day: "2-digit", month: "short" })}</span>
                     </div>
                     <span className={`shrink-0 font-mono text-xs font-semibold ${KINDS[t.kind].color}`}>{KINDS[t.kind].sign}{eur(t.amount)}</span>
                   </div>
@@ -186,9 +186,9 @@ export default async function Dashboard() {
               </div>
             )}
           </div>
-          <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs">
-            <span className="text-slate-400">Gasto desde la nómina</span>
-            <span className="font-mono font-medium text-rose-400">−{eur(expense)}</span>
+          <div className="mt-4 flex items-center justify-between border-t border-gray-200 pt-3 text-xs">
+            <span className="text-gray-500">Gasto desde la nómina</span>
+            <span className="font-mono font-medium text-red-600">−{eur(expense)}</span>
           </div>
         </section>
 
@@ -203,9 +203,9 @@ export default async function Dashboard() {
                 const p = planByDay.get(i);
                 const isToday = date === today;
                 const cls = done.length
-                  ? isToday ? "bg-amber-500 font-bold text-slate-950 shadow-md shadow-amber-500/20" : "border border-amber-500/40 bg-amber-500/20 text-amber-300"
-                  : isToday ? "border border-amber-500/60 bg-amber-500/10 text-amber-300"
-                  : date < today ? "border border-slate-800 bg-slate-800/40 text-slate-500" : "border border-slate-700/60 bg-slate-800/80 text-slate-400";
+                  ? isToday ? "bg-gray-900 font-bold text-white  " : "border border-gray-200 bg-gray-100 text-gray-900"
+                  : isToday ? "border border-gray-200 bg-gray-100 text-gray-900"
+                  : date < today ? "border border-gray-200 bg-surface text-gray-400" : "border border-gray-200 bg-gray-100 text-gray-500";
                 const icon = done.length ? "✓" : p ? (p.sport === "descanso" ? "–" : SPORTS[p.sport].icon) : isToday ? "●" : "–";
                 return (
                   <div key={letter} className={`rounded-lg p-1.5 ${cls}`} title={done.map((w) => w.title).join(", ") || p?.title || WEEKDAYS[i]}>
@@ -217,22 +217,22 @@ export default async function Dashboard() {
             </div>
             <div className="space-y-2.5">
               <div className="card-inner p-3">
-                <div className="text-[11px] capitalize text-slate-400">Running · {fmtDate(today, { month: "long" })}</div>
-                <div className="mt-0.5 font-mono text-lg font-bold text-amber-400">{runKm ? fmtKm(runKm) : "0 km"}</div>
+                <div className="text-[11px] capitalize text-gray-500">Running · {fmtDate(today, { month: "long" })}</div>
+                <div className="mt-0.5 font-mono text-lg font-bold text-gray-600">{runKm ? fmtKm(runKm) : "0 km"}</div>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="card-inner p-3">
-                  <div className="text-[11px] text-slate-400">Fuerza (mes)</div>
-                  <div className="mt-0.5 font-mono text-lg font-bold text-white">{gymCount}</div>
+                  <div className="text-[11px] text-gray-500">Fuerza (mes)</div>
+                  <div className="mt-0.5 font-mono text-lg font-bold text-gray-900">{gymCount}</div>
                 </div>
                 <div className="card-inner p-3">
-                  <div className="text-[11px] text-slate-400">Bici (mes)</div>
-                  <div className="mt-0.5 font-mono text-lg font-bold text-white">{rideKm ? fmtNum(rideKm / 1000) : 0}<span className="text-xs text-slate-400"> km</span></div>
+                  <div className="text-[11px] text-gray-500">Bici (mes)</div>
+                  <div className="mt-0.5 font-mono text-lg font-bold text-gray-900">{rideKm ? fmtNum(rideKm / 1000) : 0}<span className="text-xs text-gray-500"> km</span></div>
                 </div>
               </div>
             </div>
           </div>
-          <p className="mt-4 text-[11px] text-slate-500">
+          <p className="mt-4 text-[11px] text-gray-400">
             {weekHours ? fmtDuration(weekHours) : "0 min"} esta semana{plannedSessions ? ` · objetivo ${plannedSessions} sesiones` : ""}
           </p>
         </section>
@@ -247,9 +247,9 @@ export default async function Dashboard() {
             <ul className="space-y-2">
               {nextEvents.slice(0, 6).map((e) => (
                 <li key={e.id}>
-                  <Link href={`/calendario?month=${e.starts_at.slice(0, 7)}&edit=${e.id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-slate-800/50">
+                  <Link href={`/calendario?month=${e.starts_at.slice(0, 7)}&edit=${e.id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-surface">
                     <span className="chip shrink-0 whitespace-nowrap capitalize">{fmtDate(e.starts_at, { weekday: "short", day: "numeric" })} · {fmtTime(e.starts_at)}</span>
-                    <span className="truncate text-sm text-slate-200">{e.title}</span>
+                    <span className="truncate text-sm text-gray-900">{e.title}</span>
                   </Link>
                 </li>
               ))}
@@ -266,15 +266,15 @@ export default async function Dashboard() {
               {openTasks.slice(0, 6).map((t) => {
                 const overdue = t.due_date! < today;
                 return (
-                  <li key={t.id} className="flex items-center gap-3 rounded-xl border border-slate-800/80 bg-slate-850/90 p-2.5">
+                  <li key={t.id} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-surface p-2.5">
                     <form action={toggleTask}>
                       <input type="hidden" name="id" value={t.id} />
                       <input type="hidden" name="done" value="1" />
                       <input type="hidden" name="back" value="/" />
-                      <button className="block h-4 w-4 rounded border border-slate-600 hover:border-sky-400 hover:bg-sky-500/20" title="Marcar como hecha" aria-label="Marcar como hecha" />
+                      <button className="block h-4 w-4 rounded border border-gray-300 hover:border-gray-900" title="Marcar como hecha" aria-label="Marcar como hecha" />
                     </form>
-                    <span className="flex-1 truncate text-xs text-slate-200">{t.title}</span>
-                    <span className={`font-mono text-[11px] ${overdue ? "font-semibold text-rose-400" : "text-slate-400"}`}>
+                    <span className="flex-1 truncate text-xs text-gray-900">{t.title}</span>
+                    <span className={`font-mono text-[11px] ${overdue ? "font-semibold text-red-600" : "text-gray-500"}`}>
                       {overdue ? "Vencida" : fmtDate(t.due_date!, { weekday: "short", day: "numeric" })}
                     </span>
                   </li>
@@ -287,18 +287,18 @@ export default async function Dashboard() {
         <section className="card flex flex-col justify-between">
           <CardTitle title="Lista de compras" accent="rose" href="/compras" linkLabel="Abrir" />
           <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-400">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-gray-200 bg-surface text-gray-500">
               <ShoppingCart className="h-5 w-5" />
             </div>
             <div>
-              <p className="font-mono text-2xl font-bold text-white">{eur(shopTotal)}</p>
-              <p className="text-xs text-slate-400">{shop.length} cosa{shop.length === 1 ? "" : "s"} pendiente{shop.length === 1 ? "" : "s"} de comprar</p>
+              <p className="font-mono text-2xl font-bold text-gray-900">{eur(shopTotal)}</p>
+              <p className="text-xs text-gray-500">{shop.length} cosa{shop.length === 1 ? "" : "s"} pendiente{shop.length === 1 ? "" : "s"} de comprar</p>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-800/80 pt-3 text-center text-[11px] text-slate-400">
-            <Link href={`/calendario?day=${today}`} className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-slate-800/60 hover:text-white"><CalendarPlus className="h-4 w-4 text-indigo-400" />Evento</Link>
-            <Link href="/tareas" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-slate-800/60 hover:text-white"><ListTodo className="h-4 w-4 text-sky-400" />Tarea</Link>
-            <Link href="/entrenos?deporte=gimnasio#registro" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-slate-800/60 hover:text-white"><Dumbbell className="h-4 w-4 text-amber-400" />Serie</Link>
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-gray-200 pt-3 text-center text-[11px] text-gray-500">
+            <Link href={`/calendario?day=${today}`} className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><CalendarPlus className="h-4 w-4 text-gray-600" />Evento</Link>
+            <Link href="/tareas" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><ListTodo className="h-4 w-4 text-gray-600" />Tarea</Link>
+            <Link href="/entrenos?deporte=gimnasio#registro" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><Dumbbell className="h-4 w-4 text-gray-600" />Serie</Link>
           </div>
         </section>
       </div>
@@ -306,16 +306,9 @@ export default async function Dashboard() {
   );
 }
 
-const QA = {
-  indigo: "border-indigo-500/30 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20",
-  emerald: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20",
-  amber: "border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20",
-  sky: "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20",
-};
-
-function QuickAction({ href, color, label }: { href: string; color: keyof typeof QA; label: string }) {
+function QuickAction({ href, label }: { href: string; color?: string; label: string }) {
   return (
-    <Link href={href} className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${QA[color]}`}>
+    <Link href={href} className="btn text-xs">
       <Plus className="h-3.5 w-3.5" aria-hidden /> {label}
     </Link>
   );

@@ -18,10 +18,10 @@ import DeleteButton from "@/components/DeleteButton";
 type SP = Promise<{ month?: string; cat?: string; tipo?: string; edit?: string; fijo?: string; saldos?: string }>;
 
 const KIND_STYLE = {
-  gasto: "peer-checked:border-rose-500/40 peer-checked:bg-rose-500/20 peer-checked:text-rose-300",
-  ingreso: "peer-checked:border-emerald-500/40 peer-checked:bg-emerald-500/20 peer-checked:text-emerald-300",
-  ahorro: "peer-checked:border-sky-500/40 peer-checked:bg-sky-500/20 peer-checked:text-sky-300",
-  inversion: "peer-checked:border-violet-500/40 peer-checked:bg-violet-500/20 peer-checked:text-violet-300",
+  gasto: "peer-checked:border-red-200 peer-checked:bg-red-50 peer-checked:text-red-700",
+  ingreso: "peer-checked:border-emerald-200 peer-checked:bg-emerald-50 peer-checked:text-emerald-700",
+  ahorro: "peer-checked:border-sky-200 peer-checked:bg-sky-50 peer-checked:text-sky-700",
+  inversion: "peer-checked:border-violet-200 peer-checked:bg-violet-50 peer-checked:text-violet-700",
 };
 
 /** Tipos que se pueden poner como movimiento fijo mensual. */
@@ -91,50 +91,46 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
       <DbError message={dbError(payRes, recRes, mainRes, histRes, editRes, bal.res, bal.movRes ?? {})} />
       <PageHeader title="Gastos e ingresos">
         <Link href={`/finanzas?month=${addMonths(ym, -1)}`} className="btn" aria-label="Nómina anterior"><ChevronLeft className="h-4 w-4" /></Link>
-        <span className="min-w-36 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-center leading-tight" title="Periodo de nómina a nómina">
-          <span className="block text-[10px] text-emerald-300/80">Nómina de {monthLabel(ym)}</span>
-          <span className="block font-mono text-xs text-emerald-400">{periodLabel(cur)}</span>
+        <span className="min-w-36 rounded-xl border border-gray-200 bg-surface px-3 py-1.5 text-center leading-tight" title="Periodo de nómina a nómina">
+          <span className="block text-[10px] text-gray-500">Nómina de {monthLabel(ym)}</span>
+          <span className="block font-mono text-xs font-medium text-gray-900">{periodLabel(cur)}</span>
         </span>
         <Link href={`/finanzas?month=${addMonths(ym, 1)}`} className="btn" aria-label="Nómina siguiente"><ChevronRight className="h-4 w-4" /></Link>
       </PageHeader>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Kpi label="Ingresos del periodo" accent="emerald" icon={<ArrowUpRight className="h-4 w-4" />} value={<span className="text-emerald-400">{eur(income)}</span>} />
-        <Kpi label="Gastos del periodo" accent="rose" icon={<ArrowDownRight className="h-4 w-4" />} value={<span className="text-rose-400">{eur(expense)}</span>}
-          hint={`Media diaria ${eur(expense / Math.max(daysElapsed, 1))}`} />
-        <Kpi label="Ahorrado" accent="sky" icon={<PiggyBank className="h-4 w-4" />} value={<span className="text-sky-400">{eur(savings)}</span>}
-          extra={income > 0 ? `${Math.round((savings / income) * 100)}% ingresos` : undefined} />
-        <Kpi label="Invertido" accent="violet" icon={<LineChart className="h-4 w-4" />} value={<span className="text-violet-400">{eur(invested)}</span>}
-          extra={income > 0 ? `${Math.round((invested / income) * 100)}% ingresos` : undefined} />
-        <div className="card border-emerald-500/30 bg-gradient-to-br from-slate-900 to-emerald-950/30 sm:col-span-2 xl:col-span-1">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="kpi-label text-slate-300">Disponible neto</span>
-            <Wallet className="h-4 w-4 text-emerald-400" />
-          </div>
-          <p className={`font-mono text-2xl font-bold ${available >= 0 ? "text-white" : "text-rose-400"}`}>{eur(available)}</p>
-          <p className="mt-2 text-xs text-slate-400">ingresos − gastos − ahorro − inversión</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="sm:col-span-2 lg:col-span-1 [&>*]:h-full">
+          <Kpi label="Disponible" icon={<Wallet />} value={<span className={available >= 0 ? "" : "text-red-600"}>{eur(available)}</span>}
+            hint="Neto del periodo" />
         </div>
+        <Kpi label="Ingresos" accent="emerald" icon={<ArrowUpRight className="h-4 w-4" />} value={<span className="text-emerald-600">{eur(income)}</span>} />
+        <Kpi label="Gastos" accent="rose" icon={<ArrowDownRight className="h-4 w-4" />} value={<span className="text-red-600">{eur(expense)}</span>}
+          hint={`Media diaria ${eur(expense / Math.max(daysElapsed, 1))}`} />
+        <Kpi label="Ahorrado" accent="sky" icon={<PiggyBank className="h-4 w-4" />} value={<span className="text-sky-600">{eur(savings)}</span>}
+          extra={income > 0 ? `${Math.round((savings / income) * 100)}% ingresos` : undefined} />
+        <Kpi label="Invertido" accent="violet" icon={<LineChart className="h-4 w-4" />} value={<span className="text-violet-600">{eur(invested)}</span>}
+          extra={income > 0 ? `${Math.round((invested / income) * 100)}% ingresos` : undefined} />
       </div>
 
       <section id="saldos" className="card">
         <CardTitle title="Saldos" accent="emerald">
-          {bal.base && <span className="text-xs text-slate-400">cuadrado el <span className="font-mono">{fmtDate(bal.base.as_of, { day: "numeric", month: "short", year: "numeric" })}</span></span>}
+          {bal.base && <span className="text-xs text-gray-500">cuadrado el <span className="font-mono">{fmtDate(bal.base.as_of, { day: "numeric", month: "short", year: "numeric" })}</span></span>}
         </CardTitle>
         {bal.current ? (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Balance label="En cuenta" icon={<Wallet className="h-4 w-4 text-emerald-400" />} value={bal.current.cash} color={bal.current.cash >= 0 ? "text-white" : "text-rose-400"} />
-            <Balance label="Ahorrado" icon={<PiggyBank className="h-4 w-4 text-sky-400" />} value={bal.current.savings} color="text-sky-400" />
-            <Balance label="Invertido" icon={<LineChart className="h-4 w-4 text-violet-400" />} value={bal.current.investment} color="text-violet-400" />
-            <Balance label="Patrimonio total" icon={<Landmark className="h-4 w-4 text-emerald-400" />} value={bal.current.total} color="text-emerald-400" />
+            <Balance label="En cuenta" icon={<Wallet className="h-4 w-4 text-emerald-600" />} value={bal.current.cash} color={bal.current.cash >= 0 ? "text-gray-900" : "text-red-600"} />
+            <Balance label="Ahorrado" icon={<PiggyBank className="h-4 w-4 text-sky-600" />} value={bal.current.savings} color="text-sky-600" />
+            <Balance label="Invertido" icon={<LineChart className="h-4 w-4 text-violet-600" />} value={bal.current.investment} color="text-violet-600" />
+            <Balance label="Patrimonio total" icon={<Landmark className="h-4 w-4 text-emerald-600" />} value={bal.current.total} color="text-emerald-600" />
           </div>
         ) : (
           <p className="notice-ok">Fija tus saldos de partida (lo que tienes hoy en el banco, ahorrado e invertido) y la app los irá actualizando con cada movimiento.</p>
         )}
         {sp.saldos === "1" || !bal.base ? (
-          <form action={saveBalances} className="card-inner mt-4 flex flex-col gap-3 rounded-xl border border-slate-800 p-4">
+          <form action={saveBalances} className="card-inner mt-4 flex flex-col gap-3 rounded-xl border border-gray-200 p-4">
             <input type="hidden" name="back" value={`${back}#saldos`} />
-            <p className="text-xs text-slate-400">
-              Pon lo que había <strong className="text-slate-300">al empezar el día</strong> que elijas. Se suman los movimientos de ese día en adelante;
+            <p className="text-xs text-gray-500">
+              Pon lo que había <strong className="text-gray-700">al empezar el día</strong> que elijas. Se suman los movimientos de ese día en adelante;
               los anteriores siguen en el historial pero no cambian los saldos. Puedes volver a cuadrar cuando quieras.
             </p>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -152,13 +148,13 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
               </Field>
             </div>
             <div className="flex gap-2">
-              <SubmitButton className="btn border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-500">Guardar saldos</SubmitButton>
+              <SubmitButton className="btn border-gray-900 bg-gray-900 text-white hover:bg-gray-800">Guardar saldos</SubmitButton>
               {bal.base && <Link href={`${back}#saldos`} className="btn">Cancelar</Link>}
             </div>
           </form>
         ) : (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
-            <p className="text-xs text-slate-500">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-3">
+            <p className="text-xs text-gray-400">
               Partida: cuenta {eur(bal.base.cash)} · ahorro {eur(bal.base.savings)} · inversión {eur(bal.base.investment)}
             </p>
             <Link href={`${back}&saldos=1#saldos`} className="btn btn-sm"><Scale className="h-3.5 w-3.5" /> Cuadrar saldos</Link>
@@ -168,16 +164,16 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <form id="nuevo" action={saveTransaction} className="card h-fit flex flex-col gap-4 lg:col-span-5" key={editing?.id ?? "new"}>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-            <Receipt className="h-4 w-4 text-emerald-400" /> {editing ? "Editar movimiento" : "Registrar movimiento"}
+          <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
+            <Receipt className="h-4 w-4 text-gray-400" /> {editing ? "Editar movimiento" : "Registrar movimiento"}
           </h2>
           {editing && <input type="hidden" name="id" value={editing.id} />}
           <input type="hidden" name="back" value={back} />
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-gray-200 bg-white p-1 sm:grid-cols-4">
             {KIND_LIST.map((k) => (
               <label key={k} className="cursor-pointer">
                 <input type="radio" name="kind" value={k} defaultChecked={(editing?.kind ?? tipo ?? "gasto") === k} className="peer sr-only" />
-                <div className={`rounded-lg border border-transparent py-2 text-center text-xs font-semibold text-slate-400 transition-all ${KIND_STYLE[k]}`}>
+                <div className={`rounded-lg border border-transparent py-2 text-center text-xs font-semibold text-gray-500 transition-all ${KIND_STYLE[k]}`}>
                   {KINDS[k].sign} {KINDS[k].label}
                 </div>
               </label>
@@ -213,7 +209,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
             </Field>
           </div>
           <div className="flex gap-2">
-            <SubmitButton className="btn w-full border-emerald-600 bg-emerald-600 text-white shadow-lg shadow-emerald-600/20 hover:bg-emerald-500">
+            <SubmitButton className="btn w-full border-gray-900 bg-gray-900 text-white hover:bg-gray-800">
               {editing ? "Guardar cambios" : "Guardar en el cuaderno"}
             </SubmitButton>
             {editing && <Link href={back} className="btn">Cancelar</Link>}
@@ -234,20 +230,20 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
 
       <section id="fijos" className="card">
         <CardTitle title="Movimientos fijos mensuales" accent="emerald">
-          {fixedTotal > 0 && <span className="font-mono text-xs text-rose-400">−{eur(fixedTotal)}/mes</span>}
+          {fixedTotal > 0 && <span className="font-mono text-xs text-red-600">−{eur(fixedTotal)}/mes</span>}
         </CardTitle>
-        <p className="-mt-2 mb-4 text-xs text-slate-400">Se apuntan solos en el historial el día de cobro de cada mes. Si borras uno de esos movimientos, no se vuelve a crear. También sirven para aportaciones fijas a ahorro o inversión (no cuentan como gasto).</p>
+        <p className="-mt-2 mb-4 text-xs text-gray-500">Se apuntan solos en el historial el día de cobro de cada mes. Si borras uno de esos movimientos, no se vuelve a crear. También sirven para aportaciones fijas a ahorro o inversión (no cuentan como gasto).</p>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="flex flex-col gap-2 lg:col-span-7">
             {fixed.length === 0 ? (
               <Empty>No tienes movimientos fijos</Empty>
             ) : (
               fixed.sort((a, b) => a.day_of_month - b.day_of_month || b.amount - a.amount).map((r) => (
-                <div key={r.id} className="card-inner flex items-center gap-3 rounded-xl border border-slate-800 p-3">
-                  <Repeat className="h-4 w-4 shrink-0 text-emerald-400" />
+                <div key={r.id} className="card-inner flex items-center gap-3 rounded-xl border border-gray-200 p-3">
+                  <Repeat className="h-4 w-4 shrink-0 text-emerald-600" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-slate-200">{r.description}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="truncate text-sm font-medium text-gray-900">{r.description}</p>
+                    <p className="text-xs text-gray-400">
                       Día {r.day_of_month} · {r.category}{r.payment_method ? ` · ${r.payment_method}` : ""} · desde {monthLabel(r.start_month.slice(0, 7)).toLowerCase()}
                     </p>
                   </div>
@@ -261,14 +257,14 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
             )}
           </div>
           <form action={saveRecurring} className="flex flex-col gap-3 lg:col-span-5" key={editingFixed?.id ?? "nuevo-fijo"}>
-            <h3 className="text-sm font-semibold text-white">{editingFixed ? "Editar movimiento fijo" : "Añadir movimiento fijo"}</h3>
+            <h3 className="text-sm font-semibold text-gray-900">{editingFixed ? "Editar movimiento fijo" : "Añadir movimiento fijo"}</h3>
             {editingFixed && <input type="hidden" name="id" value={editingFixed.id} />}
             <input type="hidden" name="back" value={`${back}#fijos`} />
-            <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-800 bg-slate-950 p-1">
+            <div className="grid grid-cols-3 gap-1 rounded-xl border border-gray-200 bg-white p-1">
               {FIXED_KINDS.map((k) => (
                 <label key={k} className="cursor-pointer">
                   <input type="radio" name="kind" value={k} defaultChecked={(editingFixed?.kind ?? "gasto") === k} className="peer sr-only" />
-                  <div className={`rounded-lg border border-transparent py-1.5 text-center text-xs font-semibold text-slate-400 transition-all ${KIND_STYLE[k]}`}>
+                  <div className={`rounded-lg border border-transparent py-1.5 text-center text-xs font-semibold text-gray-500 transition-all ${KIND_STYLE[k]}`}>
                     {KINDS[k].sign} {KINDS[k].label}
                   </div>
                 </label>
@@ -304,7 +300,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
               </select>
             </Field>
             <div className="flex gap-2">
-              <SubmitButton className="btn w-full border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-500">
+              <SubmitButton className="btn w-full border-gray-900 bg-gray-900 text-white hover:bg-gray-800">
                 {editingFixed ? "Guardar cambios" : "Añadir fijo"}
               </SubmitButton>
               {editingFixed && <Link href={`${back}#fijos`} className="btn">Cancelar</Link>}
@@ -315,9 +311,9 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
 
       <section className="card">
         <CardTitle title="Evolución de las últimas 6 nóminas" accent="emerald">
-          <span className="flex flex-wrap gap-3 text-[11px] text-slate-400">
+          <span className="flex flex-wrap gap-3 text-[11px] text-gray-500">
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-400" />Ingresos</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-rose-400" />Gastos</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-red-400" />Gastos</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-sky-400" />Ahorro</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-violet-400" />Inversión</span>
           </span>
@@ -326,14 +322,14 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
           {months.map((m, i) => {
             const e = evo.get(m)!;
             return (
-              <Link key={m} href={`/finanzas?month=${m}`} title={periodLabel(periods[i])} className={`flex h-full flex-1 flex-col justify-end gap-1 rounded-lg p-1 ${m === ym ? "bg-slate-800/50" : "hover:bg-slate-800/30"}`}>
+              <Link key={m} href={`/finanzas?month=${m}`} title={periodLabel(periods[i])} className={`flex h-full flex-1 flex-col justify-end gap-1 rounded-lg p-1 ${m === ym ? "bg-surface" : "hover:bg-surface"}`}>
                 <div className="flex h-full items-end justify-center gap-0.5">
-                  <div className="w-1/5 rounded-t bg-emerald-400/90" style={{ height: `${(e.ingreso / maxEvo) * 100}%` }} title={`Ingresos ${eur(e.ingreso)}`} />
-                  <div className="w-1/5 rounded-t bg-rose-400/90" style={{ height: `${(e.gasto / maxEvo) * 100}%` }} title={`Gastos ${eur(e.gasto)}`} />
-                  <div className="w-1/5 rounded-t bg-sky-400/90" style={{ height: `${(e.ahorro / maxEvo) * 100}%` }} title={`Ahorro ${eur(e.ahorro)}`} />
-                  <div className="w-1/5 rounded-t bg-violet-400/90" style={{ height: `${(e.inversion / maxEvo) * 100}%` }} title={`Inversión ${eur(e.inversion)}`} />
+                  <div className="w-1/5 rounded-t bg-emerald-500" style={{ height: `${(e.ingreso / maxEvo) * 100}%` }} title={`Ingresos ${eur(e.ingreso)}`} />
+                  <div className="w-1/5 rounded-t bg-red-400" style={{ height: `${(e.gasto / maxEvo) * 100}%` }} title={`Gastos ${eur(e.gasto)}`} />
+                  <div className="w-1/5 rounded-t bg-sky-500" style={{ height: `${(e.ahorro / maxEvo) * 100}%` }} title={`Ahorro ${eur(e.ahorro)}`} />
+                  <div className="w-1/5 rounded-t bg-violet-500" style={{ height: `${(e.inversion / maxEvo) * 100}%` }} title={`Inversión ${eur(e.inversion)}`} />
                 </div>
-                <span className={`text-center font-mono text-[10px] capitalize ${m === ym ? "text-white" : "text-slate-400"}`}>
+                <span className={`text-center font-mono text-[10px] capitalize ${m === ym ? "text-gray-900" : "text-gray-500"}`}>
                   {fmtDate(`${m}-01`, { month: "short" })}
                 </span>
               </Link>
@@ -344,7 +340,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
 
       <section className="card">
         <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <h2 className="text-base font-semibold text-white">Historial de movimientos{sp.cat ? ` · ${sp.cat}` : ""}</h2>
+          <h2 className="text-base font-semibold text-gray-900">Historial de movimientos{sp.cat ? ` · ${sp.cat}` : ""}</h2>
           <Tabs
             items={[
               { href: `${base}${catParam}`, label: "Todos", active: !tipo },
@@ -361,7 +357,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
           <div className="-mx-2 overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-800 font-mono text-[11px] uppercase text-slate-400">
+                <tr className="border-b border-gray-200 font-mono text-[11px] uppercase text-gray-500">
                   <th className="px-2 py-3">Fecha</th>
                   <th className="px-2 py-3">Concepto</th>
                   <th className="hidden px-2 py-3 sm:table-cell">Categoría</th>
@@ -370,20 +366,20 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                   <th className="px-2 py-3" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-gray-100">
                 {list.map((t) => (
-                  <tr key={t.id} className="transition-colors hover:bg-slate-850/70">
-                    <td className="whitespace-nowrap px-2 py-3 font-mono text-xs capitalize text-slate-400">{fmtDate(t.date, { day: "2-digit", month: "short" })}</td>
+                  <tr key={t.id} className="transition-colors hover:bg-surface">
+                    <td className="whitespace-nowrap px-2 py-3 font-mono text-xs capitalize text-gray-500">{fmtDate(t.date, { day: "2-digit", month: "short" })}</td>
                     <td className="px-2 py-3">
-                      <p className="flex items-center gap-1.5 font-medium text-slate-200">
-                        {t.recurring_id && <Repeat className="h-3 w-3 shrink-0 text-emerald-400" aria-label="Gasto fijo" />}
+                      <p className="flex items-center gap-1.5 font-medium text-gray-900">
+                        {t.recurring_id && <Repeat className="h-3 w-3 shrink-0 text-emerald-600" aria-label="Gasto fijo" />}
                         {t.description || t.category}
                       </p>
-                      <p className="text-xs text-slate-500 sm:hidden">{t.category}</p>
-                      {t.payment_method && <p className="hidden text-xs text-slate-500 sm:block">{t.payment_method}</p>}
+                      <p className="text-xs text-gray-400 sm:hidden">{t.category}</p>
+                      {t.payment_method && <p className="hidden text-xs text-gray-400 sm:block">{t.payment_method}</p>}
                     </td>
                     <td className="hidden px-2 py-3 sm:table-cell">
-                      <Link href={`${base}&cat=${encodeURIComponent(t.category)}`} className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-xs text-slate-300 hover:text-white">{t.category}</Link>
+                      <Link href={`${base}&cat=${encodeURIComponent(t.category)}`} className="rounded-md border border-gray-200 bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700 hover:text-gray-900">{t.category}</Link>
                     </td>
                     <td className={`hidden px-2 py-3 font-mono text-xs md:table-cell ${KINDS[t.kind].color}`}>{KINDS[t.kind].label}</td>
                     <td className={`whitespace-nowrap px-2 py-3 text-right font-mono font-semibold ${KINDS[t.kind].color}`}>{KINDS[t.kind].sign}{eur(t.amount)}</td>
@@ -406,7 +402,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
 
 function Balance({ label, icon, value, color }: { label: string; icon: React.ReactNode; value: number; color: string }) {
   return (
-    <div className="card-inner rounded-xl border border-slate-800 p-3">
+    <div className="card-inner rounded-xl border border-gray-200 p-3">
       <div className="mb-1 flex items-center justify-between">
         <span className="kpi-label">{label}</span>
         {icon}

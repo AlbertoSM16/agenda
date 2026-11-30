@@ -5,11 +5,16 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
+        sans: ["var(--font-inter)", "-apple-system", "BlinkMacSystemFont", "system-ui", "sans-serif"],
+        // Las cifras van en Inter con números tabulares (ver .font-mono en globals.css).
+        mono: ["var(--font-inter)", "-apple-system", "system-ui", "sans-serif"],
       },
       colors: {
-        slate: { 850: "#151e2e", 900: "#0f172a", 950: "#090d16" },
+        surface: "#F8F9FA",
+      },
+      boxShadow: {
+        minimal: "0 1px 2px 0 rgba(0, 0, 0, 0.03)",
+        modal: "0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.02)",
       },
     },
   },

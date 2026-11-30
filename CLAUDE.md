@@ -59,13 +59,14 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - Para probar una migración: Postgres en Docker con un esquema `auth` simulado (`auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`, roles `authenticated`/`anon`).
 - `supabase/import_*.sql` lleva **datos personales**: está en `.gitignore`. No lo subas nunca.
 
-## Diseño (tema oscuro "Life OS")
-- Fondo `bg-slate-950` (#090d16), tarjetas `.card` (slate-900, borde slate-800, `rounded-2xl`), tarjetas internas `.card-inner` (slate-850). Colores extra en `tailwind.config.ts`.
-- Clases base en `globals.css`: `.card .card-inner .input .label .btn .btn-primary .btn-sm .badge .chip .h2 .kpi-label .notice-ok .notice-error`.
-- **Color por sección** (`ACCENTS` en `ui.tsx`): agenda = índigo, tareas = sky, finanzas = esmeralda, entrenos = ámbar, notas = violeta, compras = rosa; rosa también para gastos y sky para ahorro.
-- Cifras, fechas cortas e importes en `font-mono`. Insignias semitransparentes del tipo `bg-X-500/15 text-X-300 border-X-500/30`.
-- Gráficos hechos a mano (SVG/CSS): `Donut.tsx` y barras con `style={{ height: % }}`. Sin librerías de gráficos.
-- Nuevas páginas: `<PageHeader title>` + `<Kpi>` + `<CardTitle accent href>`. Prueba también a 390 px de ancho.
+## Diseño (tema claro minimalista, modelo "Krono")
+- Fondo blanco, texto en tinta (`gray-900`) y grises; superficies `bg-surface` (#F8F9FA), bordes `gray-200`, `rounded-2xl`, sombra `shadow-minimal`. Sin degradados ni sombras de color. Colores extra en `tailwind.config.ts`.
+- Clases base en `globals.css`: `.card .card-inner .input .label .btn .btn-primary .btn-sm .badge .chip .h2 .kpi-label .notice-ok .notice-error .check`. El botón principal es tinta (`btn-primary`), no de color.
+- **Monocromo**: el color solo aparece donde informa: verde = ingreso, rojo = gasto, azul (sky) = ahorro, violeta = inversión, y las insignias de deporte/tipo de evento/prioridad (`types.ts`). Las secciones NO tienen color propio (`ACCENTS` en `ui.tsx` solo pinta un punto en los KPI semánticos).
+- Insignias claras del tipo `bg-X-50 text-X-700 border-X-200`. Cifras en `font-mono`, que es Inter con números tabulares (no hay fuente monoespaciada).
+- Menú: pestañas arriba (`Nav`) desde `md`, y en móvil barra inferior (`BottomNav`) con Resumen, Agenda, Finanzas, Entrenos y "Más" (Tareas, Notas, Compras). Contenido centrado en `max-w-5xl`.
+- Gráficos hechos a mano (SVG/CSS): `Donut.tsx` (escala de grises) y barras con `style={{ height: % }}`. Sin librerías de gráficos.
+- Nuevas páginas: `<PageHeader title subtitle>` + `<Kpi>` + `<CardTitle href>`. Prueba también a 390 px de ancho.
 
 ## Integraciones
 - **Google Calendar** (`src/lib/google.ts`): sincroniza solo de la agenda a Google al guardar o borrar eventos. Variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Si falla, el evento se guarda igualmente y se avisa con `?gcal=error_sync`.

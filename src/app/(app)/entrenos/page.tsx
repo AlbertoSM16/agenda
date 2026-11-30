@@ -125,8 +125,8 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
     <div className="space-y-6">
       <DbError message={dbError(listRes, statsRes, accRes, planRes, setsRes, exRes)} />
       <PageHeader title="Entrenamiento">
-        <Link href="/entrenos/ejercicios" className="btn"><TrendingUp className="h-4 w-4 text-amber-400" /> Progreso</Link>
-        <Link href={`/entrenos?nuevo=1${sport ? `&deporte=${sport}` : ""}#nuevo`} className="btn border-amber-500 bg-amber-500 font-semibold text-slate-950 shadow-lg shadow-amber-500/20 hover:bg-amber-400 hover:text-slate-950">
+        <Link href="/entrenos/ejercicios" className="btn"><TrendingUp className="h-4 w-4 text-gray-600" /> Progreso</Link>
+        <Link href={`/entrenos?nuevo=1${sport ? `&deporte=${sport}` : ""}#nuevo`} className="btn border-gray-900 bg-gray-900 font-semibold text-white hover:bg-gray-900 hover:text-white">
           + Entreno manual
         </Link>
       </PageHeader>
@@ -140,13 +140,13 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
       <section className="card">
         <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-              <CalendarRange className="h-4 w-4 text-amber-400" /> Planificación semanal
+            <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
+              <CalendarRange className="h-4 w-4 text-gray-600" /> Planificación semanal
             </h2>
-            <p className="text-xs text-slate-400">Tu rutina tipo; se marca sola con los entrenos que haces cada día</p>
+            <p className="text-xs text-gray-500">Tu rutina tipo; se marca sola con los entrenos que haces cada día</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-fit rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 font-mono text-xs text-amber-300">Semana {isoWeek(today)}</span>
+            <span className="w-fit rounded-full border border-gray-200 bg-gray-100 px-3 py-1 font-mono text-xs text-gray-900">Semana {isoWeek(today)}</span>
             {!editingPlan && <Link href="/entrenos?plan=1" className="btn btn-sm">{plan.length ? "Editar plan" : "Crear plan"}</Link>}
           </div>
         </div>
@@ -156,8 +156,8 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
             {WEEKDAYS.map((day, d) => {
               const p = planByDay.get(d);
               return (
-                <div key={d} className="grid grid-cols-1 gap-2 rounded-xl border border-slate-800 bg-slate-950 p-2.5 sm:grid-cols-[6rem_9rem_1fr_1.5fr] sm:items-center">
-                  <span className="font-mono text-xs uppercase text-slate-400">{day}</span>
+                <div key={d} className="grid grid-cols-1 gap-2 rounded-xl border border-gray-200 bg-white p-2.5 sm:grid-cols-[6rem_9rem_1fr_1.5fr] sm:items-center">
+                  <span className="font-mono text-xs uppercase text-gray-500">{day}</span>
                   <select className="input py-2" name={`sport_${d}`} defaultValue={p?.sport ?? "gimnasio"}>
                     {SPORT_ORDER.map((s) => <option key={s} value={s}>{SPORTS[s].icon} {SPORTS[s].label}</option>)}
                     <option value="descanso">😴 Descanso</option>
@@ -167,9 +167,9 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
                 </div>
               );
             })}
-            <p className="text-xs text-slate-500">Deja el título vacío en los días sin plan.</p>
+            <p className="text-xs text-gray-400">Deja el título vacío en los días sin plan.</p>
             <div className="flex gap-2">
-              <SubmitButton className="btn border-amber-500 bg-amber-500 font-semibold text-slate-950 hover:bg-amber-400 hover:text-slate-950">Guardar plan</SubmitButton>
+              <SubmitButton className="btn border-gray-900 bg-gray-900 font-semibold text-white hover:bg-gray-900 hover:text-white">Guardar plan</SubmitButton>
               <Link href="/entrenos" className="btn">Cancelar</Link>
             </div>
           </form>
@@ -182,19 +182,19 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
               const date = addDays(week0, d);
               const done = doneByDate.get(date);
               const isToday = d === todayIdx;
-              const state = done ? { text: "✓ HECHO", cls: "text-emerald-400" }
-                : isToday ? { text: "● HOY", cls: "text-amber-400" }
-                : p?.sport === "descanso" ? { text: "DESCANSO", cls: "text-slate-500" }
-                : date < today && p ? { text: "✗ SALTADO", cls: "text-rose-400" }
-                : { text: p ? SPORTS[p.sport as Sport]?.label.toUpperCase() ?? "" : "LIBRE", cls: "text-slate-400" };
+              const state = done ? { text: "✓ HECHO", cls: "text-emerald-600" }
+                : isToday ? { text: "● HOY", cls: "text-gray-600" }
+                : p?.sport === "descanso" ? { text: "DESCANSO", cls: "text-gray-400" }
+                : date < today && p ? { text: "✗ SALTADO", cls: "text-red-600" }
+                : { text: p ? SPORTS[p.sport as Sport]?.label.toUpperCase() ?? "" : "LIBRE", cls: "text-gray-500" };
               return (
-                <div key={d} className={`rounded-xl border p-3.5 ${isToday ? "border-amber-500/50 bg-amber-500/10" : "border-slate-800 bg-slate-950"}`}>
+                <div key={d} className={`rounded-xl border p-3.5 ${isToday ? "border-gray-200 bg-gray-100" : "border-gray-200 bg-white"}`}>
                   <div className={`mb-1 flex items-center justify-between font-mono text-[11px] ${state.cls}`}>
                     <span>{day.slice(0, 3).toUpperCase()}</span>
                     <span>{state.text}</span>
                   </div>
-                  <p className="text-sm font-semibold text-white">{p ? `${p.sport === "descanso" ? "😴" : SPORTS[p.sport as Sport].icon} ${p.title}` : "—"}</p>
-                  {(done || p?.details) && <p className="mt-1 text-xs text-slate-400">{done ? done.join(", ") : p?.details}</p>}
+                  <p className="text-sm font-semibold text-gray-900">{p ? `${p.sport === "descanso" ? "😴" : SPORTS[p.sport as Sport].icon} ${p.title}` : "—"}</p>
+                  {(done || p?.details) && <p className="mt-1 text-xs text-gray-500">{done ? done.join(", ") : p?.details}</p>}
                 </div>
               );
             })}
@@ -209,7 +209,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
       </div>
 
       {/* Selector de deporte */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-3">
         <SportTab href="/entrenos" active={!sport}>Todos</SportTab>
         <SportTab href="/entrenos?deporte=gimnasio" active={sport === "gimnasio"}><Dumbbell className="h-4 w-4" /> Fuerza (gimnasio)</SportTab>
         <SportTab href="/entrenos?deporte=carrera" active={sport === "carrera"}>{SPORTS.carrera.icon} Running</SportTab>
@@ -221,27 +221,27 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
       {sport === "gimnasio" && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form id="registro" action={quickGymLog} className="card h-fit flex flex-col gap-4 lg:col-span-5">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-              <PlusSquare className="h-4 w-4 text-amber-400" /> Registrar serie / ejercicio
+            <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
+              <PlusSquare className="h-4 w-4 text-gray-600" /> Registrar serie / ejercicio
             </h2>
-            <p className="-mt-2 text-xs text-slate-400">Se añade a tu sesión de fuerza de hoy (se crea si aún no existe).</p>
+            <p className="-mt-2 text-xs text-gray-500">Se añade a tu sesión de fuerza de hoy (se crea si aún no existe).</p>
             <Field label="Ejercicio *">
-              <input className="input focus:border-amber-500" name="exercise" list="ejercicios-list" required placeholder="Dominadas lastradas, press banca…" />
+              <input className="input focus:border-gray-900" name="exercise" list="ejercicios-list" required placeholder="Dominadas lastradas, press banca…" />
               <datalist id="ejercicios-list">{((exRes.data ?? []) as { name: string }[]).map((e) => <option key={e.name} value={e.name} />)}</datalist>
             </Field>
             <div className="grid grid-cols-3 gap-3">
-              <Field label="Series"><input className="input font-mono focus:border-amber-500" name="sets" type="number" min="1" max="20" defaultValue={4} required /></Field>
-              <Field label="Reps"><input className="input font-mono focus:border-amber-500" name="reps" type="number" min="1" max="100" defaultValue={10} /></Field>
-              <Field label="Peso (kg)"><input className="input font-mono focus:border-amber-500" name="weight" type="text" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" /></Field>
+              <Field label="Series"><input className="input font-mono focus:border-gray-900" name="sets" type="number" min="1" max="20" defaultValue={4} required /></Field>
+              <Field label="Reps"><input className="input font-mono focus:border-gray-900" name="reps" type="number" min="1" max="100" defaultValue={10} /></Field>
+              <Field label="Peso (kg)"><input className="input font-mono focus:border-gray-900" name="weight" type="text" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" /></Field>
             </div>
-            <SubmitButton className="btn w-full border-amber-500 bg-amber-500 font-semibold text-slate-950 shadow-lg shadow-amber-500/20 hover:bg-amber-400 hover:text-slate-950">
+            <SubmitButton className="btn w-full border-gray-900 bg-gray-900 font-semibold text-white hover:bg-gray-900 hover:text-white">
               <Save className="h-4 w-4" /> Guardar registro
             </SubmitButton>
           </form>
 
           <section className="card lg:col-span-7">
             <CardTitle title="Bitácora de fuerza reciente" accent="amber">
-              <span className="rounded-lg bg-amber-500/10 px-2.5 py-1 font-mono text-xs text-amber-400">{log.length} registros</span>
+              <span className="rounded-lg bg-gray-100 px-2.5 py-1 font-mono text-xs text-gray-600">{log.length} registros</span>
             </CardTitle>
             {log.length === 0 ? (
               <Empty>Aún no hay series registradas</Empty>
@@ -250,17 +250,17 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
                 {log.slice(0, 15).map((g) => {
                   const sameReps = g.reps.every((r) => r === g.reps[0]);
                   return (
-                    <Link key={g.key} href={`/entrenos/${g.workoutId}`} className="card-inner flex flex-col justify-between gap-2 p-3.5 hover:border-amber-500/40 sm:flex-row sm:items-center">
+                    <Link key={g.key} href={`/entrenos/${g.workoutId}`} className="card-inner flex flex-col justify-between gap-2 p-3.5 hover:border-gray-200 sm:flex-row sm:items-center">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="rounded border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] text-amber-300">{g.title}</span>
-                          <span className="font-mono text-xs capitalize text-slate-400">{g.date.slice(0, 10) === today ? "Hoy" : fmtDate(g.date)}</span>
+                          <span className="rounded border border-gray-200 bg-gray-100 px-2 py-0.5 font-mono text-[11px] text-gray-900">{g.title}</span>
+                          <span className="font-mono text-xs capitalize text-gray-500">{g.date.slice(0, 10) === today ? "Hoy" : fmtDate(g.date)}</span>
                         </div>
-                        <p className="mt-1.5 text-sm font-semibold text-white">{g.exercise}</p>
+                        <p className="mt-1.5 text-sm font-semibold text-gray-900">{g.exercise}</p>
                       </div>
                       <div className="flex items-center gap-2 font-mono text-xs">
                         <span className="chip">{sameReps && g.reps[0] ? `${g.sets} × ${g.reps[0]} reps` : `${g.sets} series · ${g.reps.filter(Boolean).join("/")} reps`}</span>
-                        {g.maxKg > 0 && <span className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-semibold text-amber-300">{fmtNum(g.maxKg, 2)} kg</span>}
+                        {g.maxKg > 0 && <span className="rounded-lg border border-gray-200 bg-gray-100 px-2.5 py-1 font-semibold text-gray-900">{fmtNum(g.maxKg, 2)} kg</span>}
                       </div>
                     </Link>
                   );
@@ -274,7 +274,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
       {/* Historial */}
       <section className="card">
         <CardTitle title={sport ? `Historial · ${SPORTS[sport].label}` : "Historial de entrenos"} accent="amber">
-          <span className="rounded-lg bg-amber-500/10 px-2.5 py-1 font-mono text-xs text-amber-400">
+          <span className="rounded-lg bg-gray-100 px-2.5 py-1 font-mono text-xs text-gray-600">
             {sport && sport !== "gimnasio" && month.get(sport)?.meters
               ? `${sport === "natacion" ? `${fmtNum(month.get(sport)!.meters)} m` : fmtKm(month.get(sport)!.meters)} este mes`
               : `${workouts.length} entrenos`}
@@ -285,14 +285,14 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
         ) : (
           <div className="space-y-3">
             {workouts.map((w) => (
-              <Link key={w.id} href={`/entrenos/${w.id}`} className="card-inner flex flex-col justify-between gap-2 p-3.5 transition-colors hover:border-amber-500/40 sm:flex-row sm:items-center">
+              <Link key={w.id} href={`/entrenos/${w.id}`} className="card-inner flex flex-col justify-between gap-2 p-3.5 transition-colors hover:border-gray-200 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-base ${SPORTS[w.sport].badge}`}>{SPORTS[w.sport].icon}</span>
                   <div className="min-w-0">
-                    <span className="font-mono text-xs capitalize text-slate-400">
+                    <span className="font-mono text-xs capitalize text-gray-500">
                       {fmtDate(w.started_at)} · {fmtTime(w.started_at)}{w.source === "garmin" ? " · ⌚" : ""}{w.rpe ? ` · RPE ${w.rpe}` : ""}
                     </span>
-                    <p className="truncate text-sm font-semibold text-white">{w.title}</p>
+                    <p className="truncate text-sm font-semibold text-gray-900">{w.title}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
@@ -310,17 +310,17 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
         <div className="flex h-40 items-end gap-2">
           {weekly.map((w) => (
             <div key={w.start} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-              <span className="font-mono text-[10px] text-slate-400">{w.total ? fmtNum(w.total, 1) : ""}</span>
+              <span className="font-mono text-[10px] text-gray-500">{w.total ? fmtNum(w.total, 1) : ""}</span>
               <div className="flex w-full flex-col-reverse overflow-hidden rounded-t" style={{ height: `${(w.total / maxWeek) * 100}%` }}>
                 {SPORT_ORDER.filter((s) => w.bySport.get(s)).map((s) => (
                   <div key={s} className={SPORTS[s].bar} style={{ height: `${((w.bySport.get(s) ?? 0) / w.total) * 100}%` }} title={`${SPORTS[s].label}: ${fmtNum(w.bySport.get(s), 1)} h`} />
                 ))}
               </div>
-              <span className="font-mono text-[10px] text-slate-400">{fmtDate(w.start, { day: "numeric", month: "numeric" })}</span>
+              <span className="font-mono text-[10px] text-gray-500">{fmtDate(w.start, { day: "numeric", month: "numeric" })}</span>
             </div>
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-400">
+        <div className="mt-3 flex flex-wrap gap-3 text-xs text-gray-500">
           {SPORT_ORDER.map((s) => (
             <span key={s} className="flex items-center gap-1"><span className={`inline-block h-2 w-2 rounded-full ${SPORTS[s].bar}`} />{SPORTS[s].label}</span>
           ))}
@@ -329,7 +329,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
 
       {sp.nuevo === "1" && (
         <form id="nuevo" action={saveWorkout} className="card flex flex-col gap-4">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-white"><Timer className="h-4 w-4 text-amber-400" /> Nuevo entreno manual</h2>
+          <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900"><Timer className="h-4 w-4 text-gray-600" /> Nuevo entreno manual</h2>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Deporte">
               <select className="input" name="sport" defaultValue={sport ?? "carrera"}>
@@ -347,7 +347,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
           </div>
           <Field label="Notas"><textarea className="input" name="notes" rows={2} /></Field>
           <div className="flex gap-2">
-            <SubmitButton className="btn border-amber-500 bg-amber-500 font-semibold text-slate-950 hover:bg-amber-400 hover:text-slate-950">Guardar y añadir detalles</SubmitButton>
+            <SubmitButton className="btn border-gray-900 bg-gray-900 font-semibold text-white hover:bg-gray-900 hover:text-white">Guardar y añadir detalles</SubmitButton>
             <Link href="/entrenos" className="btn">Cancelar</Link>
           </div>
         </form>
@@ -361,7 +361,7 @@ function SportTab({ href, active, children }: { href: string; active: boolean; c
     <Link
       href={href}
       className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm transition-all ${
-        active ? "bg-amber-500 font-semibold text-slate-950" : "border border-slate-800 bg-slate-900 font-medium text-slate-300 hover:text-white"
+        active ? "bg-gray-900 font-semibold text-white" : "border border-gray-200 bg-white font-medium text-gray-700 hover:text-white"
       }`}
     >
       {children}
@@ -389,7 +389,7 @@ function WorkoutChips({ w }: { w: Row }) {
   return (
     <>
       {chips.map((c) => (
-        <span key={c.text} className={c.hl ? "rounded-lg border border-amber-500/30 bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-300" : "chip"}>{c.text}</span>
+        <span key={c.text} className={c.hl ? "rounded-lg border border-gray-200 bg-gray-100 px-2.5 py-1 font-semibold text-gray-900" : "chip"}>{c.text}</span>
       ))}
     </>
   );
@@ -401,7 +401,7 @@ function SummaryCard({ title, totals }: { title: string; totals: Map<Sport, Tota
   return (
     <section className="card">
       <CardTitle title={title} accent="amber">
-        <span className="font-mono text-xs text-slate-300">{all.sessions} sesiones · {fmtDuration(all.seconds)}</span>
+        <span className="font-mono text-xs text-gray-700">{all.sessions} sesiones · {fmtDuration(all.seconds)}</span>
       </CardTitle>
       {all.sessions === 0 ? (
         <Empty>Sin entrenos</Empty>
@@ -412,8 +412,8 @@ function SummaryCard({ title, totals }: { title: string; totals: Map<Sport, Tota
             return (
               <li key={s} className="card-inner flex items-center gap-3 px-3 py-2 text-sm">
                 <span className={`badge ${SPORTS[s].badge}`}>{SPORTS[s].icon} {SPORTS[s].label}</span>
-                <span className="font-mono text-xs text-slate-400">{t.sessions}×</span>
-                <span className="flex-1 text-right font-mono text-xs text-slate-200">
+                <span className="font-mono text-xs text-gray-500">{t.sessions}×</span>
+                <span className="flex-1 text-right font-mono text-xs text-gray-900">
                   {fmtDuration(t.seconds)}
                   {t.meters > 0 && ` · ${s === "natacion" ? `${fmtNum(t.meters)} m` : fmtKm(t.meters)}`}
                   {t.elevation > 0 && ` · ↗ ${fmtNum(t.elevation)} m`}

@@ -1,7 +1,8 @@
 import { eur } from "@/lib/format";
 
-export const CHART_COLORS = ["#34d399", "#818cf8", "#fbbf24", "#fb7185", "#38bdf8", "#a78bfa", "#fb923c", "#2dd4bf", "#f472b6", "#a3e635"];
-const OTHER = "#475569";
+// Escala de grises de la tinta: la primera categoría (la mayor) es la más oscura.
+export const CHART_COLORS = ["#111827", "#374151", "#4b5563", "#6b7280", "#9ca3af", "#b4bac3", "#cfd3d9"];
+const OTHER = "#e5e7eb";
 
 /** Gráfico circular (anillo) en SVG puro, con leyenda. */
 export default function Donut({
@@ -19,7 +20,7 @@ export default function Donut({
     <div className="flex flex-col items-center gap-6 sm:flex-row">
       <div className="relative h-48 w-48 shrink-0">
         <svg viewBox="0 0 42 42" className="h-full w-full -rotate-90" role="img" aria-label="Distribución por categoría">
-          <circle cx="21" cy="21" r="15.915" fill="none" stroke="#1e293b" strokeWidth="5" />
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke="#f3f4f6" strokeWidth="5" />
           {segs.map(([label, v], i) => {
             const pct = (v / total) * 100;
             const el = (
@@ -38,8 +39,8 @@ export default function Donut({
           })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[11px] text-slate-400">{centerLabel}</span>
-          <span className="font-mono text-lg font-bold text-white">{eur(total)}</span>
+          <span className="text-[11px] text-gray-500">{centerLabel}</span>
+          <span className="font-mono text-lg font-semibold text-gray-900">{eur(total)}</span>
         </div>
       </div>
       <ul className="w-full space-y-1.5 text-sm">
@@ -49,15 +50,15 @@ export default function Donut({
             <>
               <span className="flex min-w-0 items-center gap-2">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: color }} />
-                <span className={`truncate ${selected === label ? "font-semibold text-white" : "text-slate-300"}`}>{label}</span>
+                <span className={`truncate ${selected === label ? "font-semibold text-gray-900" : "text-gray-700"}`}>{label}</span>
               </span>
-              <span className="shrink-0 font-mono text-xs text-slate-400">{eur(v)} · {Math.round((v / total) * 100)}%</span>
+              <span className="shrink-0 font-mono text-xs text-gray-500">{eur(v)} · {Math.round((v / total) * 100)}%</span>
             </>
           );
           return (
             <li key={label}>
               {hrefFor && label !== "Resto" ? (
-                <a href={hrefFor(label)} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 hover:bg-slate-800/60">{row}</a>
+                <a href={hrefFor(label)} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 hover:bg-surface">{row}</a>
               ) : (
                 <div className="flex items-center justify-between gap-2 px-2 py-1">{row}</div>
               )}
