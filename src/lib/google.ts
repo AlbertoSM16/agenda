@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TZ, addMinutesLocal } from "./format";
-import type { AgendaEvent } from "./types";
+import type { AgendaEvent, Task } from "./types";
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -100,28 +100,52 @@ function toGoogleEvent(e: AgendaEvent) {
     e.notes && `Notas:\n${e.notes}`,
   ].filter(Boolean).join("\n\n");
 
-  const r = e.reminder_minutes;
   return {
     summary: e.title,
     location: e.location ?? undefined,
     description: description || undefined,
     start: { dateTime: start, timeZone: TZ },
     end: { dateTime: end, timeZone: TZ },
-    reminders: r === null || r === undefined
-      ? { useDefault: true }
-      : { useDefault: false, overrides: r < 0 ? [] : [{ method: "popup", minutes: r }] },
+    reminders: googleReminders(e.reminder_minutes),
     extendedProperties: { private: { agendaId: e.id } },
   };
 }
 
-/** Crea o actualiza el evento en Google. Devuelve el id del evento en Google. */
-export async function upsertGoogleEvent(g: Session, e: AgendaEvent): Promise<string> {
+function googleReminders(r: number | null | undefined) {
+  return r === null || r === undefined
+    ? { useDefault: true }
+    : { useDefault: false, overrides: r < 0 ? [] : [{ method: "popup", minutes: r }] };
+}
+
+/** Una tarea solo va a Google si tiene fecha y hora. */
+export function taskHasSlot(t: Pick<Task, "due_date" | "due_time">) {
+  return !!t.due_date && !!t.due_time;
+}
+
+/** Evento de Google (15 min) para una tarea con fecha y hora. `items` = lista del súper para "Hacer la compra". */
+export function toGoogleTaskEvent(t: Task, items: string[] = []) {
+  const start = `${t.due_date!.slice(0, 10)}T${t.due_time!.slice(0, 5)}:00`;
+  const description = [
+    t.description,
+    t.kind === "compra" && (items.length ? `Lista del súper:\n${items.map((i) => `• ${i}`).join("\n")}` : "Lista del súper vacía."),
+  ].filter(Boolean).join("\n\n");
+  return {
+    summary: t.title,
+    description: description || undefined,
+    start: { dateTime: start, timeZone: TZ },
+    end: { dateTime: addMinutesLocal(start, 15), timeZone: TZ },
+    reminders: googleReminders(t.reminder_minutes),
+    extendedProperties: { private: { agendaTaskId: t.id } },
+  };
+}
+
+async function upsertRaw(g: Session, googleEventId: string | null, event: object): Promise<string> {
   const cal = encodeURIComponent(g.calendarId);
-  const body = JSON.stringify(toGoogleEvent(e));
-  if (e.google_event_id) {
+  const body = JSON.stringify(event);
+  if (googleEventId) {
     try {
-      await api(g.accessToken, `/calendars/${cal}/events/${encodeURIComponent(e.google_event_id)}`, { method: "PUT", body });
-      return e.google_event_id;
+      await api(g.accessToken, `/calendars/${cal}/events/${encodeURIComponent(googleEventId)}`, { method: "PUT", body });
+      return googleEventId;
     } catch (err) {
       // Si lo borraste en Google, se vuelve a crear.
       if (!(err instanceof GoogleError && (err.status === 404 || err.status === 410))) throw err;
@@ -129,6 +153,16 @@ export async function upsertGoogleEvent(g: Session, e: AgendaEvent): Promise<str
   }
   const created = await api<{ id: string }>(g.accessToken, `/calendars/${cal}/events`, { method: "POST", body });
   return created!.id;
+}
+
+/** Crea o actualiza el evento en Google. Devuelve el id del evento en Google. */
+export function upsertGoogleEvent(g: Session, e: AgendaEvent): Promise<string> {
+  return upsertRaw(g, e.google_event_id, toGoogleEvent(e));
+}
+
+/** Crea o actualiza en Google el evento-recordatorio de una tarea (debe tener fecha y hora). */
+export function upsertGoogleTask(g: Session, t: Task, items: string[] = []): Promise<string> {
+  return upsertRaw(g, t.google_event_id, toGoogleTaskEvent(t, items));
 }
 
 export async function deleteGoogleEvent(g: Session, googleEventId: string) {

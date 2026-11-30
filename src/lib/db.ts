@@ -11,5 +11,8 @@ export function dbError(...results: Result[]): string | null {
   if (err.code === "42P01" || err.code === "PGRST205") {
     return `Falta una tabla en Supabase (${err.message}). Ejecuta las migraciones de supabase/migrations en orden.`;
   }
+  if (err.code === "42703" || err.code === "PGRST204") {
+    return `Falta una columna en Supabase (${err.message}). Ejecuta la última migración de supabase/migrations en el SQL Editor.`;
+  }
   return `Error al leer de Supabase: ${err.message}`;
 }

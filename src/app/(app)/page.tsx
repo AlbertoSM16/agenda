@@ -35,7 +35,7 @@ export default async function Dashboard() {
     supabase.from("tasks").select("*").not("due_date", "is", null).lte("due_date", addDays(today, 7)).order("due_date"),
     supabase.from("transactions").select("kind,amount,from_savings").gte("date", pay.start).lt("date", pay.end),
     supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(5),
-    supabase.from("shopping_items").select("estimated_price").eq("status", "pendiente"),
+    supabase.from("shopping_items").select("estimated_price,list").eq("status", "pendiente"),
     supabase.from("workouts").select("id,sport,title,started_at,duration_s,distance_m").gte("started_at", since).order("started_at"),
     supabase.from("training_plan").select("*"),
     loadBalances(supabase),
@@ -65,7 +65,9 @@ export default async function Dashboard() {
   const fromSavings = month.filter((t) => t.kind === "gasto" && t.from_savings).reduce((s, t) => s + Number(t.amount), 0);
   const available = income - (expense - fromSavings) - savings - invested;
   const savingRate = income > 0 ? Math.round(((savings + invested) / income) * 100) : null;
-  const shop = (shopping.data ?? []) as Pick<ShoppingItem, "estimated_price">[];
+  const shopAll = (shopping.data ?? []) as Pick<ShoppingItem, "estimated_price" | "list">[];
+  const shop = shopAll.filter((i) => i.list !== "super");
+  const superCount = shopAll.length - shop.length;
   const shopTotal = shop.reduce((s, i) => s + Number(i.estimated_price ?? 0), 0);
 
   // Entrenos
@@ -294,7 +296,8 @@ export default async function Dashboard() {
             </div>
             <div>
               <p className="font-mono text-2xl font-bold text-gray-900">{eur(shopTotal)}</p>
-              <p className="text-xs text-gray-500">{shop.length} cosa{shop.length === 1 ? "" : "s"} pendiente{shop.length === 1 ? "" : "s"} de comprar</p>
+              <p className="text-xs text-gray-500">{shop.length} deseo{shop.length === 1 ? "" : "s"} pendiente{shop.length === 1 ? "" : "s"}</p>
+              <Link href="/compras" className="text-xs text-gray-500 hover:text-gray-900">{superCount} cosa{superCount === 1 ? "" : "s"} en la lista del súper</Link>
             </div>
           </div>
           <div className="mt-4 grid grid-cols-3 gap-2 border-t border-gray-200 pt-3 text-center text-[11px] text-gray-500">

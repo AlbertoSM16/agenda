@@ -4,13 +4,13 @@ import { BellPlus } from "lucide-react";
 import { reminderUrl } from "@/lib/reminders";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDate, todayISO } from "@/lib/format";
-import { PRIORITIES, type Task } from "@/lib/types";
+import { PRIORITIES, REMINDER_OPTIONS, type Task } from "@/lib/types";
 import { saveTask, toggleTask } from "@/lib/actions";
 import { DbError, Empty, Field, PageHeader, Tabs } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
 import DeleteButton from "@/components/DeleteButton";
 
-type SP = Promise<{ ver?: string; edit?: string }>;
+type SP = Promise<{ ver?: string; edit?: string; gcal?: string }>;
 
 const STATUS_LABEL: Record<Task["status"], string> = { pendiente: "Pendiente", en_curso: "En curso", hecha: "Hecha" };
 
@@ -27,10 +27,12 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
     ? query.order("completed_at", { ascending: false }).limit(200)
     : query.order("due_date", { ascending: true, nullsFirst: false });
 
-  const [mainRes, editRes] = await Promise.all([
+  const [mainRes, editRes, googleRes] = await Promise.all([
     query,
     sp.edit ? supabase.from("tasks").select("*").eq("id", sp.edit).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("google_accounts").select("email").maybeSingle(),
   ]);
+  const google = !!googleRes.data;
   const tasks = (mainRes.data ?? []) as Task[];
   if (ver !== "hechas") {
     tasks.sort((a, b) =>
@@ -52,6 +54,10 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
           ]}
         />
       </PageHeader>
+
+      {sp.gcal === "error_sync" && (
+        <p className="notice-error mb-4">La tarea se guardó, pero falló el aviso en Google Calendar. Prueba a reconectar la cuenta en Agenda.</p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="card lg:col-span-2">
@@ -86,7 +92,11 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
                         {t.due_date && (
                           <span className={`badge ${overdue ? "bg-red-600 text-white" : "bg-gray-100 text-gray-700"}`}>
                             {overdue ? "Vencida · " : ""}{t.due_date === today ? "Hoy" : fmtDate(t.due_date)}
+                            {t.due_time && ` · ${t.due_time.slice(0, 5)}`}
                           </span>
+                        )}
+                        {t.google_event_id && !done && (
+                          <span className="badge bg-emerald-50 text-emerald-700" title="Con aviso en Google Calendar">Aviso ✓</span>
                         )}
                       </div>
                     </div>
@@ -109,6 +119,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
         <form action={saveTask} className="card h-fit flex flex-col gap-3 lg:sticky lg:top-8" key={editing?.id ?? "new"}>
           <h2 className="h2">{editing ? "Editar tarea" : "Nueva tarea"}</h2>
           {editing && <input type="hidden" name="id" value={editing.id} />}
+          {editing && <input type="hidden" name="kind" value={editing.kind} />}
           <input type="hidden" name="back" value={back} />
           <Field label="Título *">
             <input className="input" name="title" required defaultValue={editing?.title} placeholder="¿Qué hay que hacer?" />
@@ -117,20 +128,30 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
             <textarea className="input" name="description" rows={3} defaultValue={editing?.description ?? ""} />
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Fecha límite">
+            <Field label="Fecha">
               <input className="input" type="date" name="due_date" defaultValue={editing?.due_date ?? ""} />
             </Field>
+            <Field label="Hora">
+              <input className="input" type="time" name="due_time" defaultValue={editing?.due_time?.slice(0, 5) ?? ""} />
+            </Field>
+          </div>
+          <Field label={google ? "Aviso en el móvil (con fecha y hora)" : "Aviso (se aplica al conectar Google Calendar en Agenda)"}>
+            <select className="input" name="reminder_minutes" defaultValue={editing ? (editing.reminder_minutes?.toString() ?? "") : "0"}>
+              {REMINDER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.value === "0" ? "A la hora" : o.label}</option>)}
+            </select>
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
             <Field label="Prioridad">
               <select className="input" name="priority" defaultValue={editing?.priority ?? "media"}>
                 {Object.entries(PRIORITIES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>
             </Field>
+            <Field label="Estado">
+              <select className="input" name="status" defaultValue={editing?.status ?? "pendiente"}>
+                {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </Field>
           </div>
-          <Field label="Estado">
-            <select className="input" name="status" defaultValue={editing?.status ?? "pendiente"}>
-              {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </Field>
           <div className="flex gap-2">
             <SubmitButton>{editing ? "Guardar cambios" : "Añadir tarea"}</SubmitButton>
             {editing && <Link href={back} className="btn">Cancelar</Link>}

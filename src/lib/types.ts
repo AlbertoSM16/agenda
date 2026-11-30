@@ -38,6 +38,12 @@ export interface Task {
   priority: Priority;
   status: "pendiente" | "en_curso" | "hecha";
   completed_at: string | null;
+  /** "HH:MM:SS" o null. Con fecha y hora, la tarea se copia a Google Calendar con aviso. */
+  due_time: string | null;
+  reminder_minutes: number | null;
+  google_event_id: string | null;
+  /** "compra" = recordatorio de hacer la compra (lleva la lista del súper). */
+  kind: "tarea" | "compra";
 }
 
 export interface Note {
@@ -83,6 +89,8 @@ export interface ShoppingItem {
   notes: string | null;
   status: "pendiente" | "comprado" | "descartado";
   purchased_at: string | null;
+  /** "deseos" = lista de deseos (con precio); "super" = lista rápida del súper. */
+  list: "deseos" | "super";
 }
 
 export const EVENT_TYPES: Record<EventType, { label: string; color: string }> = {

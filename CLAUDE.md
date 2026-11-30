@@ -54,8 +54,8 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 
 ## Base de datos (Supabase)
 - Cada tabla: `id uuid`, `user_id uuid default auth.uid()`, RLS con la política `"solo propietario"` y **`grant select, insert, update, delete … to authenticated`**. Los proyectos nuevos de Supabase NO dan permisos automáticos a la API: sin el GRANT, las consultas fallan con *permission denied* y la app sale vacía.
-- Las migraciones nuevas van en `supabase/migrations/000N_nombre.sql` (la siguiente es la **0010**). Recuérdale al usuario que tiene que ejecutarlas en el SQL Editor; no hay CLI de Supabase conectada.
-- Tablas: `events`, `tasks`, `notes` (con `fts` en español), `transactions` (`kind`: gasto | ingreso | ahorro | inversion; ahorro e inversión NO son gasto; `from_savings` = gasto pagado con lo ahorrado: cuenta como gasto pero resta del ahorro, no de la cuenta), `finance_balances` (saldos de partida, ver `src/lib/balances.ts`), `recurring_transactions` (gastos fijos; los genera `ensureRecurring` en `src/lib/recurring.ts` al abrir Finanzas o el Resumen), `shopping_items`, `google_accounts`, `garmin_accounts`, `workouts`, `exercises`, `workout_sets`, `training_plan`.
+- Las migraciones nuevas van en `supabase/migrations/000N_nombre.sql` (la siguiente es la **0011**). Recuérdale al usuario que tiene que ejecutarlas en el SQL Editor; no hay CLI de Supabase conectada.
+- Tablas: `events`, `tasks`, `notes` (con `fts` en español), `transactions` (`kind`: gasto | ingreso | ahorro | inversion; ahorro e inversión NO son gasto; `from_savings` = gasto pagado con lo ahorrado: cuenta como gasto pero resta del ahorro, no de la cuenta), `finance_balances` (saldos de partida, ver `src/lib/balances.ts`), `recurring_transactions` (gastos fijos; los genera `ensureRecurring` en `src/lib/recurring.ts` al abrir Finanzas o el Resumen), `shopping_items` (`list`: deseos | super; el súper es una lista rápida sin precio), `google_accounts`, `garmin_accounts`, `workouts`, `exercises`, `workout_sets`, `training_plan`.
 - Para probar una migración: Postgres en Docker con un esquema `auth` simulado (`auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`, roles `authenticated`/`anon`).
 - `supabase/import_*.sql` lleva **datos personales**: está en `.gitignore`. No lo subas nunca.
 
@@ -69,7 +69,7 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - Nuevas páginas: `<PageHeader title subtitle>` + `<Kpi>` + `<CardTitle href>`. Prueba también a 390 px de ancho.
 
 ## Integraciones
-- **Google Calendar** (`src/lib/google.ts`): sincroniza solo de la agenda a Google al guardar o borrar eventos. Variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Si falla, el evento se guarda igualmente y se avisa con `?gcal=error_sync`.
+- **Google Calendar** (`src/lib/google.ts`): sincroniza solo de la agenda a Google al guardar o borrar eventos. Las **tareas con fecha y hora** también se copian como evento de 15 min con aviso (`upsertGoogleTask`); al marcarlas hechas se borra. Las tareas `kind='compra'` ("Hacer la compra", desde Compras → Súper) llevan en la descripción la lista del súper, que se refresca al cambiarla (`refreshShoppingReminders`). Variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Si falla, el evento se guarda igualmente y se avisa con `?gcal=error_sync`.
 - **Garmin** (API NO oficial, `src/lib/garmin/`):
   - `sso.ts` replica el login de *garth* (SSO → ticket → OAuth1 → OAuth2), con soporte de MFA. Usa solo `fetch` + `node:crypto` y debe seguir siendo compatible con Node strip-types (sin enums ni parameter properties, imports de tipos con `import type`), porque lo usa `scripts/garmin-login.ts`.
   - La contraseña **no se guarda nunca**. Los tokens se guardan cifrados con AES-256-GCM (`GARMIN_TOKEN_KEY`, 32 bytes en base64). Si cambia la clave, hay que volver a conectar.
