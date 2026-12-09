@@ -11,14 +11,14 @@
   .font-mono { font-variant-numeric: tabular-nums; }
   ::-webkit-scrollbar { width: 5px; height: 5px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 9999px; }
-  ::-webkit-scrollbar-thumb:hover { background: #d1d5db; }
+  ::-webkit-scrollbar-thumb { background: #C2C7CF; border-radius: 9999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #9CA3AF; }
 }
 
 @layer components {
   .card { @apply rounded-2xl border border-gray-200 bg-white p-5 shadow-minimal; }
   .card-inner { @apply rounded-xl border border-gray-200 bg-surface; }
-  .input { @apply w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-400 outline-none transition-colors focus:border-gray-900; }
+  .input { @apply w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder-[#9CA3AF] outline-none transition-colors focus:border-gray-900; }
   .label { @apply mb-1.5 block text-xs font-medium text-gray-500; }
   .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-surface px-3 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-100 disabled:opacity-50; }
   .btn-primary { @apply btn border-gray-900 bg-gray-900 text-white hover:bg-gray-800; }

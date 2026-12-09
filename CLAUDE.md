@@ -60,7 +60,8 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - `supabase/import_*.sql` lleva **datos personales**: está en `.gitignore`. No lo subas nunca.
 
 ## Diseño (tema claro minimalista, modelo "Krono")
-- Fondo blanco, texto en tinta (`gray-900`) y grises; superficies `bg-surface` (#F8F9FA), bordes `gray-200`, `rounded-2xl`, sombra `shadow-minimal`. Sin degradados ni sombras de color. Colores extra en `tailwind.config.ts`.
+- Fondo blanco, texto en tinta (`gray-900`) y grises; superficies `bg-surface` (#F4F5F7), bordes `gray-200`, `rounded-2xl`, sombra `shadow-minimal`. Sin degradados ni sombras de color. Colores extra en `tailwind.config.ts`.
+- **La escala `gray` está redefinida en `tailwind.config.ts`** con más contraste (`gray-400` = #6B7280, `gray-500` = #4B5563, bordes `gray-200` = #DADDE2). Para subir o bajar el contraste de toda la app, toca ahí, no clase por clase. Los placeholders usan #9CA3AF a propósito, para que no parezcan valores.
 - Clases base en `globals.css`: `.card .card-inner .input .label .btn .btn-primary .btn-sm .badge .chip .h2 .kpi-label .notice-ok .notice-error .check`. El botón principal es tinta (`btn-primary`), no de color.
 - **Monocromo**: el color solo aparece donde informa: verde = ingreso, rojo = gasto, azul (sky) = ahorro, violeta = inversión, y las insignias de deporte/tipo de evento/prioridad (`types.ts`). Las secciones NO tienen color propio (`ACCENTS` en `ui.tsx` solo pinta un punto en los KPI semánticos).
 - Insignias claras del tipo `bg-X-50 text-X-700 border-X-200`. Cifras en `font-mono`, que es Inter con números tabulares (no hay fuente monoespaciada).
