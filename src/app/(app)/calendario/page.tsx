@@ -20,6 +20,11 @@ const GCAL_MESSAGES: Record<string, { text: string; ok: boolean }> = {
   desconectado: { text: "Google Calendar desconectado.", ok: true },
   cancelado: { text: "Conexión con Google cancelada.", ok: false },
   error: { text: "No se pudo conectar con Google. Inténtalo de nuevo.", ok: false },
+  estado: { text: "No se pudo conectar: la sesión de conexión caducó o cambió de dominio. Abre la agenda siempre desde el mismo dominio y vuelve a intentarlo.", ok: false },
+  token: { text: "Google rechazó las credenciales de la app. Revisa GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en Vercel (deben ser del mismo cliente OAuth) y redespliega.", ok: false },
+  sin_refresh: { text: "Google no devolvió el permiso permanente. Quita el acceso de la app en myaccount.google.com/permissions y vuelve a conectar.", ok: false },
+  api: { text: "Google no deja leer tu calendario. Activa «Google Calendar API» en Google Cloud Console y, al conectar, marca todas las casillas de permisos.", ok: false },
+  db: { text: "Google respondió bien, pero no se pudo guardar la cuenta. Ejecuta las migraciones 0002 y 0004 en el SQL Editor de Supabase.", ok: false },
   error_sync: { text: "El evento se guardó, pero falló la sincronización con Google Calendar. Prueba a reconectar la cuenta.", ok: false },
   noconfig: { text: "Faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en las variables de entorno.", ok: false },
 };
