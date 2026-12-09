@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { addMinutesLocal, nowLocalISO } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +28,20 @@ export async function GET(request: NextRequest) {
   if (!data) return json({ error: "Clave no válida. Copia la dirección de nuevo desde Compras." }, 401);
 
   const { items, reminder } = data as SuperList;
-  const r = reminder?.due_date ? reminder : null;
+  // Fecha del aviso, en hora local (Europe/Madrid) como la guarda la agenda: la del recordatorio
+  // "Hacer la compra" si está por llegar; si no hay o ya pasó, dentro de 5 minutos, para que el
+  // Atajo siempre tenga una fecha válida.
+  const now = `${nowLocalISO()}:00`;
+  const planned = reminder?.due_date
+    ? `${reminder.due_date.slice(0, 10)}T${(reminder.due_time ?? "09:00").slice(0, 5)}:00`
+    : null;
+  const fromApp = !!planned && planned > now;
   return json({
     titulo: reminder?.title || "Hacer la compra",
     lista: items.length ? items.map((i) => `• ${i}`).join("\n") : "Lista del súper vacía.",
     productos: items.length,
-    // Hora local (Europe/Madrid), como la guarda la agenda. Vacío si no hay recordatorio con fecha.
-    fecha: r ? `${r.due_date!.slice(0, 10)}T${(r.due_time ?? "09:00").slice(0, 5)}:00` : "",
+    fecha: fromApp ? planned : addMinutesLocal(now, 5),
+    fecha_de_la_app: fromApp,
   });
 }
 
