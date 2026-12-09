@@ -1,10 +1,12 @@
 import { dbError } from "@/lib/db";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { eur, fmtDate } from "@/lib/format";
-import { PRIORITIES, REMINDER_OPTIONS, type ShoppingItem, type Task } from "@/lib/types";
+import { PRIORITIES, type ShoppingItem, type Task } from "@/lib/types";
 import {
-  addSuperItem, buyShoppingItem, clearSuperBought, saveShoppingItem, saveTask, setShoppingStatus, toggleSuperItem,
+  addSuperItem, buyShoppingItem, clearSuperBought, regenerateShortcutToken, saveShoppingItem, saveTask, setShoppingStatus,
+  toggleSuperItem,
 } from "@/lib/actions";
 import { DbError, Empty, Field, PageHeader, Tabs } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
@@ -16,10 +18,10 @@ export default async function ShoppingPage({ searchParams }: { searchParams: SP 
   const sp = await searchParams;
   const lista = sp.lista === "deseos" ? "deseos" : "super";
   const supabase = await createClient();
-  const [mainRes, reminderRes, googleRes] = await Promise.all([
+  const [mainRes, reminderRes, tokenRes] = await Promise.all([
     supabase.from("shopping_items").select("*").eq("list", lista).order("created_at", { ascending: false }),
     supabase.from("tasks").select("*").eq("kind", "compra").neq("status", "hecha").order("due_date").limit(1).maybeSingle(),
-    supabase.from("google_accounts").select("email").maybeSingle(),
+    lista === "super" ? supabase.from("shortcut_tokens").select("token").maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   const items = (mainRes.data ?? []) as ShoppingItem[];
 
@@ -32,18 +34,21 @@ export default async function ShoppingPage({ searchParams }: { searchParams: SP 
     />
   );
   const notice = sp.gcal === "error_sync" && (
-    <p className="notice-error mb-4">Se guardó, pero falló el aviso en Google Calendar. Prueba a reconectar la cuenta en Agenda.</p>
+    <p className="notice-error mb-4">Se guardó, pero falló la sincronización con Google Calendar. Prueba a reconectar la cuenta en Agenda.</p>
   );
 
   if (lista === "super") {
+    const token = (tokenRes.data as { token: string } | null)?.token;
+    const h = await headers();
+    const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
     return (
       <SuperList
         items={items}
         reminder={reminderRes.data as Task | null}
-        google={!!googleRes.data}
+        shortcutUrl={token ? `${origin}/api/compras/lista?token=${token}` : null}
         header={<PageHeader title="Compras">{tabs}</PageHeader>}
         notice={notice}
-        error={dbError(mainRes, reminderRes)}
+        error={dbError(mainRes, reminderRes, tokenRes)}
       />
     );
   }
@@ -180,10 +185,10 @@ export default async function ShoppingPage({ searchParams }: { searchParams: SP 
 }
 
 /** Lista rápida del súper: añadir con una línea, tachar con un toque y recordatorio para hacer la compra. */
-function SuperList({ items, reminder, google, header, notice, error }: {
+function SuperList({ items, reminder, shortcutUrl, header, notice, error }: {
   items: ShoppingItem[];
   reminder: Task | null;
-  google: boolean;
+  shortcutUrl: string | null;
   header: React.ReactNode;
   notice: React.ReactNode;
   error: string | null;
@@ -251,7 +256,8 @@ function SuperList({ items, reminder, google, header, notice, error }: {
           )}
         </section>
 
-        <form action={saveTask} className="card h-fit flex flex-col gap-3 lg:sticky lg:top-8" key={reminder?.id ?? "new"}>
+        <div className="flex h-fit flex-col gap-6 lg:sticky lg:top-8">
+        <form action={saveTask} className="card flex flex-col gap-3" key={reminder?.id ?? "new"}>
           <h2 className="h2">Recordarme hacer la compra</h2>
           {reminder && <input type="hidden" name="id" value={reminder.id} />}
           <input type="hidden" name="kind" value="compra" />
@@ -266,22 +272,52 @@ function SuperList({ items, reminder, google, header, notice, error }: {
               <input className="input" type="time" name="due_time" required defaultValue={reminder?.due_time?.slice(0, 5) ?? "18:00"} />
             </Field>
           </div>
-          <Field label="Aviso">
-            <select className="input" name="reminder_minutes" defaultValue={reminder ? (reminder.reminder_minutes?.toString() ?? "") : "0"}>
-              {REMINDER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.value === "0" ? "A la hora" : o.label}</option>)}
-            </select>
-          </Field>
+          <input type="hidden" name="reminder_minutes" value="0" />
           <p className="text-xs text-gray-500">
-            {google
-              ? "Te llegará un aviso al móvil desde Google Calendar con la lista del súper, que se actualiza sola al añadir o tachar cosas."
-              : "Conecta Google Calendar en Agenda para recibir el aviso en el móvil. Mientras tanto, lo verás en Tareas."}
+            El Atajo del iPhone usa este día y hora para el aviso en Recordatorios. También lo verás en Tareas.
           </p>
-          {reminder?.google_event_id && <span className="badge w-fit bg-emerald-50 text-emerald-700">Aviso ✓ {reminder.due_date && fmtDate(reminder.due_date)}</span>}
+          {reminder?.due_date && <span className="badge w-fit">Para el {fmtDate(reminder.due_date)}</span>}
           <div className="flex flex-wrap gap-2">
             <SubmitButton>{reminder ? "Cambiar recordatorio" : "Crear recordatorio"}</SubmitButton>
             {reminder && <DeleteButton table="tasks" id={reminder.id} back={back} />}
           </div>
         </form>
+
+        <section className="card flex flex-col gap-3">
+          <h2 className="h2 mb-0">Recordatorio en el iPhone</h2>
+          {shortcutUrl ? (
+            <>
+              <Field label="Dirección para el Atajo (cópiala)">
+                <input className="input font-mono text-xs" readOnly value={shortcutUrl} />
+              </Field>
+              <p className="text-xs text-gray-500">
+                Es privada: quien la tenga puede ver tu lista del súper. Si se filtra, cámbiala.
+              </p>
+              <details className="text-xs text-gray-700">
+                <summary className="cursor-pointer font-medium text-gray-900">Cómo crear el Atajo</summary>
+                <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-4">
+                  <li>En la app <b>Atajos</b>, pulsa <b>+</b> y llámalo «Hacer la compra».</li>
+                  <li>Añade <b>Obtener contenido de URL</b> y pega la dirección.</li>
+                  <li>Añade <b>Obtener valor del diccionario</b> tres veces, sobre «Contenido de la URL», con las claves <code>titulo</code>, <code>lista</code> y <code>fecha</code>.</li>
+                  <li>Añade <b>Añadir recordatorio nuevo</b>: título = <code>titulo</code>; en «Mostrar más», notas = <code>lista</code> y alerta en la fecha = <code>fecha</code>.</li>
+                  <li>Ejecútalo cuando quieras, o ponlo en <b>Automatización</b> (por ejemplo, cada sábado).</li>
+                </ol>
+              </details>
+            </>
+          ) : (
+            <p className="text-xs text-gray-500">
+              Crea una dirección privada para que un Atajo del iPhone lea esta lista y la guarde en Recordatorios.
+            </p>
+          )}
+          <form action={regenerateShortcutToken}>
+            <input type="hidden" name="back" value={back} />
+            <SubmitButton
+              className={shortcutUrl ? "btn btn-sm" : undefined}
+              confirmText={shortcutUrl ? "La dirección actual dejará de funcionar y tendrás que pegar la nueva en el Atajo. ¿Seguir?" : undefined}
+            >{shortcutUrl ? "Cambiar dirección" : "Crear dirección"}</SubmitButton>
+          </form>
+        </section>
+        </div>
       </div>
     </div>
   );

@@ -1,7 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+// Rutas sin sesión que se protegen solas (con su propia clave).
+const PUBLIC_PATHS = ["/api/compras/lista"];
+
 export async function middleware(request: NextRequest) {
+  if (PUBLIC_PATHS.includes(request.nextUrl.pathname)) return NextResponse.next();
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

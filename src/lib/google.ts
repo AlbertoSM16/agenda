@@ -122,16 +122,12 @@ export function taskHasSlot(t: Pick<Task, "due_date" | "due_time">) {
   return !!t.due_date && !!t.due_time;
 }
 
-/** Evento de Google (15 min) para una tarea con fecha y hora. `items` = lista del súper para "Hacer la compra". */
-export function toGoogleTaskEvent(t: Task, items: string[] = []) {
+/** Evento de Google (15 min) para una tarea con fecha y hora. */
+export function toGoogleTaskEvent(t: Task) {
   const start = `${t.due_date!.slice(0, 10)}T${t.due_time!.slice(0, 5)}:00`;
-  const description = [
-    t.description,
-    t.kind === "compra" && (items.length ? `Lista del súper:\n${items.map((i) => `• ${i}`).join("\n")}` : "Lista del súper vacía."),
-  ].filter(Boolean).join("\n\n");
   return {
     summary: t.title,
-    description: description || undefined,
+    description: t.description || undefined,
     start: { dateTime: start, timeZone: TZ },
     end: { dateTime: addMinutesLocal(start, 15), timeZone: TZ },
     reminders: googleReminders(t.reminder_minutes),
@@ -161,8 +157,8 @@ export function upsertGoogleEvent(g: Session, e: AgendaEvent): Promise<string> {
 }
 
 /** Crea o actualiza en Google el evento-recordatorio de una tarea (debe tener fecha y hora). */
-export function upsertGoogleTask(g: Session, t: Task, items: string[] = []): Promise<string> {
-  return upsertRaw(g, t.google_event_id, toGoogleTaskEvent(t, items));
+export function upsertGoogleTask(g: Session, t: Task): Promise<string> {
+  return upsertRaw(g, t.google_event_id, toGoogleTaskEvent(t));
 }
 
 export async function deleteGoogleEvent(g: Session, googleEventId: string) {

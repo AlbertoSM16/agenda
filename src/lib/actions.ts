@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { randomBytes } from "node:crypto";
 import { createClient } from "./supabase/server";
 import { todayISO } from "./format";
 import { deleteGoogleEvent, googleSession, revokeToken, taskHasSlot, upsertGoogleEvent, upsertGoogleTask } from "./google";
@@ -121,26 +122,18 @@ function reminderFrom(fd: FormData) {
   return r === null ? null : Math.max(-1, Math.trunc(Number(r)) || 0);
 }
 
-/** Lista del súper pendiente, para la descripción del recordatorio "Hacer la compra". */
-async function superItems(supabase: Supabase) {
-  const { data } = await supabase
-    .from("shopping_items").select("name, notes").eq("list", "super").eq("status", "pendiente").order("created_at");
-  return (data ?? []).map((i) => (i.notes ? `${i.name} (${i.notes})` : i.name) as string);
-}
-
 /**
  * Lleva las tareas a Google Calendar: si tienen fecha y hora y no están hechas, crea o actualiza
- * su evento con aviso; si no, borra el que tuvieran. Nunca lanza: devuelve el resultado.
+ * su evento con aviso; si no, borra el que tuvieran. "Hacer la compra" (kind = compra) no va a Google:
+ * va al iPhone con el Atajo (ver /api/compras/lista). Nunca lanza: devuelve el resultado.
  */
 async function syncTasksToGoogle(supabase: Supabase, tasks: Task[]): Promise<"off" | "ok" | "error"> {
   try {
     const g = await googleSession(supabase);
     if (!g) return "off";
-    let items: string[] | null = null;
     for (const t of tasks) {
-      if (t.status !== "hecha" && taskHasSlot(t)) {
-        if (t.kind === "compra") items ??= await superItems(supabase);
-        const googleId = await upsertGoogleTask(g, t, items ?? []);
+      if (t.status !== "hecha" && taskHasSlot(t) && t.kind !== "compra") {
+        const googleId = await upsertGoogleTask(g, t);
         if (googleId !== t.google_event_id) await supabase.from("tasks").update({ google_event_id: googleId }).eq("id", t.id);
       } else if (t.google_event_id) {
         await deleteGoogleEvent(g, t.google_event_id);
@@ -152,14 +145,6 @@ async function syncTasksToGoogle(supabase: Supabase, tasks: Task[]): Promise<"of
     console.error("Google Calendar (tareas):", err);
     return "error";
   }
-}
-
-/** Actualiza la lista del súper en los recordatorios de "Hacer la compra" pendientes. */
-async function refreshShoppingReminders(supabase: Supabase) {
-  const { data } = await supabase
-    .from("tasks").select("*").eq("kind", "compra").neq("status", "hecha").not("google_event_id", "is", null);
-  if (data?.length) return syncTasksToGoogle(supabase, data as Task[]);
-  return "off";
 }
 
 export async function saveTask(fd: FormData) {
@@ -293,9 +278,8 @@ export async function addSuperItem(fd: FormData) {
     list: "super",
   });
   if (error) throw new Error(error.message);
-  const gcal = await refreshShoppingReminders(supabase);
   revalidatePath("/", "layout");
-  redirect(withParam(back(fd, "/compras"), gcal === "error" ? "gcal=error_sync" : null));
+  redirect(back(fd, "/compras"));
 }
 
 /** Marca o desmarca un artículo del súper (sin apuntar gasto). */
@@ -307,9 +291,21 @@ export async function toggleSuperItem(fd: FormData) {
     .update({ status: done ? "comprado" : "pendiente", purchased_at: done ? todayISO() : null })
     .eq("id", required(str(fd, "id"), "id"));
   if (error) throw new Error(error.message);
-  const gcal = await refreshShoppingReminders(supabase);
   revalidatePath("/", "layout");
-  redirect(withParam(back(fd, "/compras"), gcal === "error" ? "gcal=error_sync" : null));
+  redirect(back(fd, "/compras"));
+}
+
+/** Crea o cambia la clave con la que el Atajo del iPhone lee la lista del súper. */
+export async function regenerateShortcutToken(fd: FormData) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { error } = await supabase
+    .from("shortcut_tokens")
+    .upsert({ user_id: user.id, token: randomBytes(24).toString("base64url"), created_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+  redirect(back(fd, "/compras"));
 }
 
 /** Borra lo ya comprado de la lista del súper. */
@@ -384,12 +380,8 @@ export async function deleteRow(fd: FormData) {
     }
   }
 
-  const { data: row } = table === "shopping_items"
-    ? await supabase.from("shopping_items").select("list").eq("id", id).maybeSingle()
-    : { data: null };
   const { error } = await supabase.from(table).delete().eq("id", id);
   if (error) throw new Error(error.message);
-  if (row?.list === "super" && (await refreshShoppingReminders(supabase)) === "error") gcalError = true;
   revalidatePath("/", "layout");
   redirect(withParam(back(fd, "/"), gcalError ? "gcal=error_sync" : null));
 }
