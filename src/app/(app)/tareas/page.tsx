@@ -5,12 +5,28 @@ import { reminderUrl } from "@/lib/reminders";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDate, todayISO } from "@/lib/format";
 import { PRIORITIES, REMINDER_OPTIONS, type Task } from "@/lib/types";
-import { saveTask, toggleTask } from "@/lib/actions";
+import { disconnectGoogle, saveTask, syncAllTasks, toggleTask } from "@/lib/actions";
+import { googleConfigured } from "@/lib/google";
 import { DbError, Empty, Field, PageHeader, Tabs } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
 import DeleteButton from "@/components/DeleteButton";
 
 type SP = Promise<{ ver?: string; edit?: string; gcal?: string }>;
+
+const GCAL_MESSAGES: Record<string, { text: string; ok: boolean }> = {
+  conectado: { text: "Google Calendar conectado. Las tareas con fecha y hora tendrán aviso en el móvil.", ok: true },
+  sincronizado: { text: "Tareas pendientes sincronizadas con Google Calendar.", ok: true },
+  desconectado: { text: "Google Calendar desconectado.", ok: true },
+  cancelado: { text: "Conexión con Google cancelada.", ok: false },
+  error: { text: "No se pudo conectar con Google. Inténtalo de nuevo.", ok: false },
+  estado: { text: "No se pudo conectar: la sesión de conexión caducó o cambió de dominio. Abre la agenda siempre desde el mismo dominio y vuelve a intentarlo.", ok: false },
+  token: { text: "Google rechazó las credenciales de la app. Revisa GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en Vercel (deben ser del mismo cliente OAuth) y redespliega.", ok: false },
+  sin_refresh: { text: "Google no devolvió el permiso permanente. Quita el acceso de la app en myaccount.google.com/permissions y vuelve a conectar.", ok: false },
+  api: { text: "Google no deja leer tu calendario. Activa «Google Calendar API» en Google Cloud Console y, al conectar, marca todas las casillas de permisos.", ok: false },
+  db: { text: "Google respondió bien, pero no se pudo guardar la cuenta. Ejecuta las migraciones 0002 y 0004 en el SQL Editor de Supabase.", ok: false },
+  error_sync: { text: "La tarea se guardó, pero falló el aviso en Google Calendar. Prueba a reconectar la cuenta.", ok: false },
+  noconfig: { text: "Faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en las variables de entorno.", ok: false },
+};
 
 const STATUS_LABEL: Record<Task["status"], string> = { pendiente: "Pendiente", en_curso: "En curso", hecha: "Hecha" };
 
@@ -32,7 +48,9 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
     sp.edit ? supabase.from("tasks").select("*").eq("id", sp.edit).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("google_accounts").select("email").maybeSingle(),
   ]);
-  const google = !!googleRes.data;
+  const googleAccount = googleRes.data as { email: string | null } | null;
+  const google = !!googleAccount;
+  const gcalMsg = sp.gcal ? GCAL_MESSAGES[sp.gcal] : undefined;
   const tasks = (mainRes.data ?? []) as Task[];
   if (ver !== "hechas") {
     tasks.sort((a, b) =>
@@ -55,9 +73,33 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
         />
       </PageHeader>
 
-      {sp.gcal === "error_sync" && (
-        <p className="notice-error mb-4">La tarea se guardó, pero falló el aviso en Google Calendar. Prueba a reconectar la cuenta en Agenda.</p>
-      )}
+      {gcalMsg && <p className={`mb-4 ${gcalMsg.ok ? "notice-ok" : "notice-error"}`}>{gcalMsg.text}</p>}
+
+      <div className="card mb-6 flex flex-wrap items-center gap-3 py-3">
+        <span className="text-sm">
+          <b>Google Calendar:</b>{" "}
+          {googleAccount ? <>conectado{googleAccount.email ? ` (${googleAccount.email})` : ""}</> : "no conectado"}
+          <span className="block text-xs text-gray-500">Las tareas con fecha y hora se copian a Google con aviso en el móvil.</span>
+        </span>
+        <div className="ml-auto flex flex-wrap gap-2">
+          {googleAccount ? (
+            <>
+              <form action={syncAllTasks}>
+                <SubmitButton className="btn btn-sm">Sincronizar tareas</SubmitButton>
+              </form>
+              <form action={disconnectGoogle}>
+                <SubmitButton className="btn btn-sm text-red-600" confirmText="¿Desconectar Google Calendar? Los avisos ya creados en Google se quedarán allí.">
+                  Desconectar
+                </SubmitButton>
+              </form>
+            </>
+          ) : googleConfigured() ? (
+            <a href="/api/google/connect" className="btn-primary btn-sm">Conectar Google Calendar</a>
+          ) : (
+            <span className="text-xs text-gray-500">Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET (ver README)</span>
+          )}
+        </div>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="card lg:col-span-2">
@@ -135,7 +177,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
               <input className="input" type="time" name="due_time" defaultValue={editing?.due_time?.slice(0, 5) ?? ""} />
             </Field>
           </div>
-          <Field label={google ? "Aviso en el móvil (con fecha y hora)" : "Aviso (se aplica al conectar Google Calendar en Agenda)"}>
+          <Field label={google ? "Aviso en el móvil (con fecha y hora)" : "Aviso (se aplica al conectar Google Calendar)"}>
             <select className="input" name="reminder_minutes" defaultValue={editing ? (editing.reminder_minutes?.toString() ?? "") : "0"}>
               {REMINDER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.value === "0" ? "A la hora" : o.label}</option>)}
             </select>

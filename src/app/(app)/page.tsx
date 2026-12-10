@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { CalendarPlus, Clock, Dumbbell, Flame, ListTodo, Plus, ShoppingCart, TrendingUp } from "lucide-react";
+import { CheckSquare, Dumbbell, Flame, ListTodo, Plus, ShoppingCart, TreePalm, TrendingUp } from "lucide-react";
 import { dbError } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
-import { addDays, addMonths, eur, fmtDate, fmtDuration, fmtKm, fmtNum, fmtTime, mondayOf, nowLocalISO, todayISO, weekdayOf } from "@/lib/format";
+import { addDays, addMonths, asUTC, eur, fmtDate, fmtDuration, fmtKm, fmtNum, mondayOf, todayISO, weekdayOf } from "@/lib/format";
 import {
-  EVENT_TYPES, KINDS, PRIORITIES, SPORTS, WEEKDAYS,
-  type AgendaEvent, type PlanDay, type ShoppingItem, type Task, type Transaction, type Workout,
+  KINDS, PRIORITIES, SPORTS, WEEKDAYS,
+  type PlanDay, type ShoppingItem, type Task, type Transaction, type Vacation, type Workout,
 } from "@/lib/types";
+import { DEFAULT_ALLOWANCE, workingDays, yearSummary } from "@/lib/vacations";
 import { toggleTask } from "@/lib/actions";
 import { ensureRecurring } from "@/lib/recurring";
 import { loadBalances } from "@/lib/balances";
@@ -18,7 +19,6 @@ const DAY_LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
 export default async function Dashboard() {
   const supabase = await createClient();
   const today = todayISO();
-  const now = nowLocalISO();
   const ym = today.slice(0, 7);
   const monthStart = `${ym}-01`;
   const week0 = mondayOf(today);
@@ -30,8 +30,8 @@ export default async function Dashboard() {
   ]);
   const pay = period(currentPeriodYm(paydays, today), paydays, today);
 
-  const [events, tasks, txs, lastTxs, shopping, trainings, plan, bal] = await Promise.all([
-    supabase.from("events").select("*").gte("starts_at", today).lt("starts_at", addDays(today, 8)).order("starts_at"),
+  const year = today.slice(0, 4);
+  const [tasks, txs, lastTxs, shopping, trainings, plan, bal, nextVac, yearVacs, allowance] = await Promise.all([
     supabase.from("tasks").select("*").not("due_date", "is", null).lte("due_date", addDays(today, 7)).order("due_date"),
     supabase.from("transactions").select("kind,amount,from_savings").gte("date", pay.start).lt("date", pay.end),
     supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(5),
@@ -39,18 +39,18 @@ export default async function Dashboard() {
     supabase.from("workouts").select("id,sport,title,started_at,duration_s,distance_m").gte("started_at", since).order("started_at"),
     supabase.from("training_plan").select("*"),
     loadBalances(supabase),
+    supabase.from("vacations").select("*").eq("kind", "vacaciones").gte("end_date", today).order("start_date").limit(1),
+    supabase.from("vacations").select("*").lte("start_date", `${year}-12-31`).gte("end_date", `${year}-01-01`),
+    supabase.from("vacation_allowance").select("days").eq("year", Number(year)).maybeSingle(),
   ]);
 
-  // Agenda
-  const ev = (events.data ?? []) as AgendaEvent[];
-  const todayEvents = ev.filter((e) => e.starts_at.slice(0, 10) === today);
-  const nextEvents = ev.filter((e) => e.starts_at.slice(0, 10) !== today);
-  const pendingToday = todayEvents.filter((e) => e.starts_at.slice(0, 16) >= now);
+  // Tareas
   const allTasks = (tasks.data ?? []) as Task[];
   const todayTasks = allTasks.filter((t) => t.due_date === today);
   const openTasks = allTasks.filter((t) => t.status !== "hecha" && t.due_date !== today);
-  const dayItems = todayEvents.length + todayTasks.length;
-  const dayDone = todayEvents.length - pendingToday.length + todayTasks.filter((t) => t.status === "hecha").length;
+  const pendingToday = todayTasks.filter((t) => t.status !== "hecha");
+  const dayItems = todayTasks.length;
+  const dayDone = dayItems - pendingToday.length;
   const dayProgress = dayItems ? Math.round((dayDone / dayItems) * 100) : 0;
 
   // Finanzas
@@ -85,14 +85,25 @@ export default async function Dashboard() {
   const gymCount = monthWs.filter((w) => w.sport === "gimnasio").length;
   const weekHours = weekWs.reduce((s, w) => s + Number(w.duration_s ?? 0), 0);
 
+  // Vacaciones (si aún no se ha ejecutado la migración 0012, la tarjeta no se muestra)
+  const vacOk = !nextVac.error && !yearVacs.error;
+  const vacs = (yearVacs.data ?? []) as Vacation[];
+  const nextV = ((nextVac.data ?? []) as Vacation[])[0];
+  const vacAllowance = allowance.data ? Number((allowance.data as { days: number }).days) : DEFAULT_ALLOWANCE;
+  const vacUsed = yearSummary(vacs, Number(year), today).used;
+  const vacLeft = vacAllowance - vacUsed;
+  const vacPct = vacAllowance > 0 ? Math.min(100, Math.round((vacUsed / vacAllowance) * 100)) : 0;
+  const daysTo = nextV ? Math.round((asUTC(nextV.start_date).getTime() - asUTC(today).getTime()) / 86_400_000) : 0;
+  const nextVDays = nextV ? workingDays(nextV, vacs) : 0;
+
   return (
     <div className="space-y-6">
-      <DbError message={dbError(payRes, recRes, events, tasks, txs, lastTxs, shopping, trainings, plan, bal.res, bal.movRes ?? {})} />
+      <DbError message={dbError(payRes, recRes, tasks, txs, lastTxs, shopping, trainings, plan, bal.res, bal.movRes ?? {})} />
       <PageHeader title="Resumen general">
-        <QuickAction href={`/calendario?day=${today}`} color="indigo" label="Evento" />
         <QuickAction href="/finanzas#nuevo" color="emerald" label="Movimiento €" />
         <QuickAction href="/entrenos?deporte=gimnasio#registro" color="amber" label="Entreno" />
         <QuickAction href="/tareas" color="sky" label="Tarea" />
+        <QuickAction href="/vacaciones" color="sky" label="Vacaciones" />
       </PageHeader>
 
       {/* KPIs */}
@@ -105,9 +116,9 @@ export default async function Dashboard() {
             : `${periodLabel(pay)} · ingresos ${eur(income)} · gastos ${eur(expense)}${savings + invested ? ` · ahorro e inversión ${eur(savings + invested)}` : ""}`}
         />
         <Kpi
-          href="/calendario" accent="indigo" label="Eventos hoy" icon={<Clock className="h-4 w-4" />}
-          value={`${pendingToday.length} pendiente${pendingToday.length === 1 ? "" : "s"}`} extra={`de ${todayEvents.length} hoy`}
-          hint={pendingToday[0] ? `Próximo: ${fmtTime(pendingToday[0].starts_at)} · ${pendingToday[0].title}` : "Nada más programado para hoy"}
+          href="/tareas" accent="indigo" label="Tareas hoy" icon={<CheckSquare className="h-4 w-4" />}
+          value={`${pendingToday.length} pendiente${pendingToday.length === 1 ? "" : "s"}`} extra={`de ${todayTasks.length} hoy`}
+          hint={pendingToday[0] ? `Siguiente: ${pendingToday[0].due_time ? `${pendingToday[0].due_time.slice(0, 5)} · ` : ""}${pendingToday[0].title}` : "Nada pendiente para hoy"}
         />
         <Kpi
           href="/entrenos" accent="amber" label="Entrenamiento hoy" icon={<Flame className="h-4 w-4" />}
@@ -118,27 +129,14 @@ export default async function Dashboard() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Agenda de hoy */}
+        {/* Hoy */}
         <section className="card flex flex-col justify-between lg:col-span-5">
           <div>
-            <CardTitle title="Agenda de hoy" accent="indigo" href="/calendario" />
+            <CardTitle title="Hoy" accent="indigo" href="/tareas" />
             {dayItems === 0 ? (
-              <Empty>Nada programado para hoy</Empty>
+              <Empty>No tienes tareas para hoy</Empty>
             ) : (
               <div className="space-y-2.5">
-                {todayEvents.map((e) => {
-                  const past = e.starts_at.slice(0, 16) < now;
-                  return (
-                    <Link key={e.id} href={`/calendario?month=${ym}&edit=${e.id}`}
-                      className={`flex items-center justify-between gap-2.5 rounded-xl border p-2.5 transition-colors ${past ? "border-gray-200 bg-surface opacity-60" : "border-gray-200 bg-surface hover:border-gray-200"}`}>
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <span className="font-mono text-[11px] text-gray-900">{fmtTime(e.starts_at)}</span>
-                        <span className={`truncate text-xs ${past ? "text-gray-400 line-through" : "text-gray-900"}`}>{e.title}</span>
-                      </span>
-                      <span className={`badge shrink-0 ${EVENT_TYPES[e.type].color}`}>{EVENT_TYPES[e.type].label}</span>
-                    </Link>
-                  );
-                })}
                 {todayTasks.map((t) => {
                   const done = t.status === "hecha";
                   return (
@@ -151,7 +149,7 @@ export default async function Dashboard() {
                           <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${done ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300"}`}>{done && "✓"}</span>
                           <span className={`truncate text-xs ${done ? "text-gray-400 line-through" : "text-gray-900"}`}>{t.title}</span>
                         </span>
-                        <span className={`badge shrink-0 ${PRIORITIES[t.priority].color}`}>Tarea</span>
+                        <span className={`badge shrink-0 ${PRIORITIES[t.priority].color}`}>{t.due_time ? t.due_time.slice(0, 5) : PRIORITIES[t.priority].label}</span>
                       </button>
                     </form>
                   );
@@ -244,24 +242,6 @@ export default async function Dashboard() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <section className="card">
-          <CardTitle title="Próximos 7 días" accent="indigo" href="/calendario" />
-          {nextEvents.length === 0 ? (
-            <Empty>Sin eventos próximos</Empty>
-          ) : (
-            <ul className="space-y-2">
-              {nextEvents.slice(0, 6).map((e) => (
-                <li key={e.id}>
-                  <Link href={`/calendario?month=${e.starts_at.slice(0, 7)}&edit=${e.id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-surface">
-                    <span className="chip shrink-0 whitespace-nowrap capitalize">{fmtDate(e.starts_at, { weekday: "short", day: "numeric" })} · {fmtTime(e.starts_at)}</span>
-                    <span className="truncate text-sm text-gray-900">{e.title}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="card">
           <CardTitle title="Tareas pendientes" accent="sky" href="/tareas" />
           {openTasks.length === 0 ? (
             <Empty>Nada urgente esta semana 🎉</Empty>
@@ -301,11 +281,49 @@ export default async function Dashboard() {
             </div>
           </div>
           <div className="mt-4 grid grid-cols-3 gap-2 border-t border-gray-200 pt-3 text-center text-[11px] text-gray-500">
-            <Link href={`/calendario?day=${today}`} className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><CalendarPlus className="h-4 w-4 text-gray-600" />Evento</Link>
+            <Link href="/vacaciones" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><TreePalm className="h-4 w-4 text-gray-600" />Vacaciones</Link>
             <Link href="/tareas" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><ListTodo className="h-4 w-4 text-gray-600" />Tarea</Link>
             <Link href="/entrenos?deporte=gimnasio#registro" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><Dumbbell className="h-4 w-4 text-gray-600" />Serie</Link>
           </div>
         </section>
+
+        {vacOk && (
+          <section className="card flex flex-col justify-between">
+            <CardTitle title="Próximas vacaciones" href="/vacaciones" linkLabel="Calendario" />
+            <div className="flex flex-col gap-5">
+              <Link href={nextV ? `/vacaciones?year=${nextV.start_date.slice(0, 4)}&edit=${nextV.id}` : "/vacaciones"} className="flex min-w-0 flex-1 items-center gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-teal-200 bg-teal-50 text-teal-700">
+                  <TreePalm className="h-5 w-5" />
+                </div>
+                {nextV ? (
+                  <div className="min-w-0">
+                    <p className="text-2xl font-bold text-gray-900">
+                      {daysTo <= 0 ? "¡De vacaciones!" : daysTo === 1 ? "Mañana" : `En ${daysTo} días`}
+                    </p>
+                    <p className="truncate text-xs text-gray-500">
+                      {nextV.title} · {fmtDate(nextV.start_date)}{nextV.end_date !== nextV.start_date && <> → {fmtDate(nextV.end_date)}</>}
+                      {nextVDays > 0 && <> · {nextVDays} laborable{nextVDays === 1 ? "" : "s"}</>}
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">Nada planificado</p>
+                    <p className="text-xs text-gray-500">Pulsa para elegir tus próximas vacaciones</p>
+                  </div>
+                )}
+              </Link>
+              <div className="border-t border-gray-200 pt-3">
+                <div className="flex items-center justify-between text-xs text-gray-500">
+                  <span>Te quedan en {year}</span>
+                  <span className={`font-mono ${vacLeft < 0 ? "text-red-600" : "text-gray-900"}`}>{fmtNum(vacLeft, 1)} de {fmtNum(vacAllowance, 1)} días</span>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
+                  <div className="h-full rounded-full bg-teal-500" style={{ width: `${vacPct}%` }} />
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

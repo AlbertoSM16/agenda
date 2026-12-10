@@ -4,20 +4,19 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  CalendarDays, CheckSquare, Dumbbell, LayoutGrid, MoreHorizontal, NotebookPen, ShoppingCart, Wallet, type LucideIcon,
+  CheckSquare, Dumbbell, LayoutGrid, MoreHorizontal, ShoppingCart, TreePalm, Wallet, type LucideIcon,
 } from "lucide-react";
 
-type Counts = { events: number; tasks: number };
+type Counts = { tasks: number };
 type Item = { href: string; label: string; icon: LucideIcon; badge?: keyof Counts; main?: boolean };
 
 const LINKS: Item[] = [
   { href: "/", label: "Resumen", icon: LayoutGrid, main: true },
-  { href: "/calendario", label: "Agenda", icon: CalendarDays, badge: "events", main: true },
-  { href: "/tareas", label: "Tareas", icon: CheckSquare, badge: "tasks" },
+  { href: "/tareas", label: "Tareas", icon: CheckSquare, badge: "tasks", main: true },
   { href: "/finanzas", label: "Finanzas", icon: Wallet, main: true },
   { href: "/entrenos", label: "Entrenos", icon: Dumbbell, main: true },
-  { href: "/notas", label: "Notas", icon: NotebookPen },
   { href: "/compras", label: "Compras", icon: ShoppingCart },
+  { href: "/vacaciones", label: "Vacaciones", icon: TreePalm },
 ];
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
@@ -92,7 +91,6 @@ export function BottomNav({ counts }: { counts: Counts }) {
         <button type="button" onClick={() => setOpen((o) => !o)} className={cell(open || extraActive)} aria-expanded={open}>
           <span className="relative">
             <MoreHorizontal className="h-5 w-5" aria-hidden />
-            {counts.tasks > 0 && <span className="absolute -right-2 -top-1 h-2 w-2 rounded-full bg-gray-900 ring-2 ring-white" />}
           </span>
           Más
         </button>

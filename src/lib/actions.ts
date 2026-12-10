@@ -5,11 +5,11 @@ import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { createClient } from "./supabase/server";
 import { todayISO } from "./format";
-import { deleteGoogleEvent, googleSession, revokeToken, taskHasSlot, upsertGoogleEvent, upsertGoogleTask } from "./google";
-import { isKind, type AgendaEvent, type Task } from "./types";
+import { deleteGoogleEvent, googleSession, revokeToken, taskHasSlot, upsertGoogleTask } from "./google";
+import { isKind, isVacationKind, VACATION_KINDS, type Task } from "./types";
 import { back, num, required, str, withParam } from "./form";
 
-const TABLES = ["events", "tasks", "notes", "transactions", "recurring_transactions", "shopping_items", "workouts", "exercises"] as const;
+const TABLES = ["tasks", "transactions", "recurring_transactions", "shopping_items", "workouts", "exercises", "vacations"] as const;
 type Table = (typeof TABLES)[number];
 
 async function save(table: Table, fd: FormData, data: Record<string, unknown>, fallback: string) {
@@ -42,74 +42,16 @@ export async function logout() {
   redirect("/login");
 }
 
-// ---------- Eventos ----------
-
-export async function saveEvent(fd: FormData) {
-  const supabase = await createClient();
-  const id = str(fd, "id");
-  const reminder = str(fd, "reminder_minutes");
-  const reminderMinutes = reminder === null ? null : Math.max(-1, Math.trunc(Number(reminder)) || 0);
-  const data = {
-    title: required(str(fd, "title"), "título"),
-    type: str(fd, "type") ?? "evento",
-    starts_at: required(str(fd, "starts_at"), "inicio"),
-    ends_at: str(fd, "ends_at"),
-    location: str(fd, "location"),
-    attendees: str(fd, "attendees"),
-    description: str(fd, "description"),
-    notes: str(fd, "notes"),
-    reminder_minutes: reminderMinutes,
-  };
-  const { data: saved, error } = id
-    ? await supabase.from("events").update(data).eq("id", id).select().single()
-    : await supabase.from("events").insert(data).select().single();
-  if (error) throw new Error(error.message);
-
-  const gcal = await syncToGoogle(supabase, [saved as AgendaEvent]);
-  revalidatePath("/", "layout");
-  redirect(withParam(back(fd, "/calendario"), gcal === "error" ? "gcal=error_sync" : null));
-}
-
-/** Sube eventos a Google Calendar si la cuenta está conectada. Nunca lanza: devuelve el resultado. */
-async function syncToGoogle(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  events: AgendaEvent[],
-): Promise<"off" | "ok" | "error"> {
-  try {
-    const g = await googleSession(supabase);
-    if (!g) return "off";
-    for (const e of events) {
-      const googleId = await upsertGoogleEvent(g, e);
-      if (googleId !== e.google_event_id) {
-        await supabase.from("events").update({ google_event_id: googleId }).eq("id", e.id);
-      }
-    }
-    return "ok";
-  } catch (err) {
-    console.error("Google Calendar sync:", err);
-    return "error";
-  }
-}
-
-
-export async function syncAllEvents() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("events").select("*").gte("starts_at", todayISO()).order("starts_at");
-  if (error) throw new Error(error.message);
-  const result = await syncToGoogle(supabase, (data ?? []) as AgendaEvent[]);
-  revalidatePath("/", "layout");
-  redirect(`/calendario?gcal=${result === "ok" ? `sincronizado&n=${data?.length ?? 0}` : "error_sync"}`);
-}
+// ---------- Google Calendar ----------
 
 export async function disconnectGoogle() {
   const supabase = await createClient();
   const { data } = await supabase.from("google_accounts").select("refresh_token").maybeSingle();
   if (data) await revokeToken(data.refresh_token);
   await supabase.from("google_accounts").delete().not("user_id", "is", null);
-  await supabase.from("events").update({ google_event_id: null }).not("google_event_id", "is", null);
   await supabase.from("tasks").update({ google_event_id: null }).not("google_event_id", "is", null);
   revalidatePath("/", "layout");
-  redirect("/calendario?gcal=desconectado");
+  redirect("/tareas?gcal=desconectado");
 }
 
 // ---------- Tareas ----------
@@ -145,6 +87,16 @@ async function syncTasksToGoogle(supabase: Supabase, tasks: Task[]): Promise<"of
     console.error("Google Calendar (tareas):", err);
     return "error";
   }
+}
+
+/** Sube a Google Calendar las tareas pendientes de hoy en adelante que tienen fecha y hora. */
+export async function syncAllTasks() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("tasks").select("*").neq("status", "hecha").gte("due_date", todayISO()).not("due_time", "is", null);
+  if (error) throw new Error(error.message);
+  const result = await syncTasksToGoogle(supabase, (data ?? []) as Task[]);
+  revalidatePath("/", "layout");
+  redirect(`/tareas?gcal=${result === "ok" ? "sincronizado" : "error_sync"}`);
 }
 
 export async function saveTask(fd: FormData) {
@@ -186,20 +138,6 @@ export async function toggleTask(fd: FormData) {
   const gcal = await syncTasksToGoogle(supabase, [saved as Task]);
   revalidatePath("/", "layout");
   redirect(withParam(back(fd, "/tareas"), gcal === "error" ? "gcal=error_sync" : null));
-}
-
-// ---------- Notas ----------
-
-export async function saveNote(fd: FormData) {
-  const tags = Array.from(new Set(
-    (str(fd, "tags") ?? "").split(",").map((t) => t.trim().toLowerCase()).filter(Boolean),
-  ));
-  await save("notes", fd, {
-    title: required(str(fd, "title"), "título"),
-    content: str(fd, "content"),
-    tags,
-    updated_at: new Date().toISOString(),
-  }, "/notas");
 }
 
 // ---------- Finanzas ----------
@@ -358,6 +296,43 @@ export async function setShoppingStatus(fd: FormData) {
   redirect(back(fd, "/compras"));
 }
 
+// ---------- Vacaciones ----------
+
+const isDate = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+export async function saveVacation(fd: FormData) {
+  const start = str(fd, "start_date");
+  if (!isDate(start)) throw new Error("Falta el campo obligatorio: desde");
+  const endRaw = str(fd, "end_date");
+  const end = isDate(endRaw) ? endRaw : start;
+  const kindRaw = str(fd, "kind");
+  const kind = isVacationKind(kindRaw) ? kindRaw : "vacaciones";
+  const [start_date, end_date] = start <= end ? [start, end] : [end, start];
+  const year = start_date.slice(0, 4);
+  await save("vacations", fd, {
+    title: str(fd, "title") ?? VACATION_KINDS[kind].label,
+    kind,
+    start_date,
+    end_date,
+    notes: str(fd, "notes"),
+  }, `/vacaciones?year=${year}`);
+}
+
+/** Guarda los días de vacaciones de un año (crea o actualiza la fila de ese año). */
+export async function saveVacationAllowance(fd: FormData) {
+  const year = Math.trunc(required(num(fd, "year"), "año"));
+  const days = Math.max(0, required(num(fd, "days"), "días"));
+  const supabase = await createClient();
+  const { data: existing, error: readError } = await supabase.from("vacation_allowance").select("id").eq("year", year).maybeSingle();
+  if (readError) throw new Error(readError.message);
+  const { error } = existing
+    ? await supabase.from("vacation_allowance").update({ days }).eq("id", existing.id)
+    : await supabase.from("vacation_allowance").insert({ year, days });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+  redirect(back(fd, `/vacaciones?year=${year}`));
+}
+
 // ---------- Genérico ----------
 
 export async function deleteRow(fd: FormData) {
@@ -367,7 +342,7 @@ export async function deleteRow(fd: FormData) {
   const id = required(str(fd, "id"), "id");
   let gcalError = false;
 
-  if (table === "events" || table === "tasks") {
+  if (table === "tasks") {
     const { data: ev } = await supabase.from(table).select("google_event_id").eq("id", id).maybeSingle();
     if (ev?.google_event_id) {
       try {

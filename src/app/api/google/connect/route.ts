@@ -3,7 +3,7 @@ import { authUrl, googleConfigured } from "@/lib/google";
 
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
-  if (!googleConfigured()) return NextResponse.redirect(`${origin}/calendario?gcal=noconfig`);
+  if (!googleConfigured()) return NextResponse.redirect(`${origin}/tareas?gcal=noconfig`);
 
   const state = crypto.randomUUID();
   const res = NextResponse.redirect(authUrl(origin, state));

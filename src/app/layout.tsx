@@ -6,7 +6,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 
 export const metadata: Metadata = {
   title: "Mi Agenda",
-  description: "Agenda personal: eventos, reuniones, tareas, notas, finanzas, compras y entrenos",
+  description: "Agenda personal: tareas, finanzas, compras, vacaciones y entrenos",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
