@@ -9,11 +9,18 @@ import { saveVacation, saveVacationAllowance } from "@/lib/actions";
 import { CardTitle, DbError, Empty, Field, Kpi, PageHeader } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
 import DeleteButton from "@/components/DeleteButton";
+import { SectionTabs, Sheet } from "@/components/mobile";
 
 const LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
 const FORM_ID = "vacacion-form";
 
-type SP = Promise<{ year?: string; edit?: string; desde?: string; hasta?: string }>;
+type SP = Promise<{ year?: string; edit?: string; desde?: string; hasta?: string; nuevo?: string; vista?: string }>;
+
+/** Apartados de Vacaciones en el móvil (en el ordenador se ve todo junto). */
+const VISTAS = [
+  { id: "calendario", label: "Calendario" },
+  { id: "periodos", label: "Periodos y cupo" },
+];
 
 const isDate = (s: string | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const daysBetween = (a: string, b: string) => Math.round((asUTC(b).getTime() - asUTC(a).getTime()) / 86_400_000);
@@ -57,6 +64,7 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
   const pending = desde && !hasta ? desde : null;
   const selEnd = hasta ?? desde;
   const base = `/vacaciones?year=${year}`;
+  const vista = VISTAS.some((v) => v.id === sp.vista) ? sp.vista! : "calendario";
 
   const dayHref = (d: string) => {
     if (pending && d >= pending) return `${base}&desde=${pending}&hasta=${d}#${FORM_ID}`;
@@ -91,7 +99,8 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
         <Link href="/vacaciones" className="btn">Este año</Link>
       </PageHeader>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <SectionTabs id="vacaciones" tabs={VISTAS} initial={vista}>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Días de vacaciones" value={fmtNum(allowance, 1)} icon={<TreePalm />}
           hint={savedAllowance === null ? "Por defecto: cámbialo abajo" : `Laborables en ${year}`} />
         <Kpi label="Usados" value={fmtNum(sum.used, 1)} icon={<CalendarCheck />}
@@ -101,7 +110,7 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
         <Kpi label="Próximas vacaciones" value={nextValue} icon={<Plane />} hint={nextHint} />
       </div>
 
-      <section className="card mb-6">
+      <section data-panel="calendario" className="card">
         <CardTitle title={`Calendario ${year}`}>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[11px] text-gray-500">
             {(Object.entries(VACATION_KINDS) as [VacationKind, (typeof VACATION_KINDS)[VacationKind]][]).map(([k, v]) => (
@@ -113,7 +122,7 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
           {pending ? (
             <>Inicio: <b className="text-gray-900">{fmtDate(pending)}</b>. Ahora pulsa el último día. <Link href={base} scroll={false} className="underline">Cancelar</Link></>
           ) : (
-            "Pulsa el primer día y luego el último para añadir un periodo. Pulsa un día marcado para editarlo."
+            <>Pulsa el primer día y luego el último para añadir un periodo<span className="max-md:hidden">. Pulsa un día marcado para editarlo</span>.</>
           )}
         </p>
         <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
@@ -163,8 +172,8 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="card h-fit lg:col-span-2">
+      <div className="grid gap-6 max-md:contents lg:grid-cols-3">
+        <section data-panel="periodos" className="card h-fit lg:col-span-2">
           <CardTitle title={`Periodos de ${year}`} />
           {vacations.length === 0 ? (
             <Empty>No hay días libres apuntados en {year}</Empty>
@@ -177,10 +186,13 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
                 return (
                   <li key={v.id} className={`flex flex-col gap-1 py-3 ${v.end_date < today ? "opacity-60" : ""}`}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="min-w-0 flex-1 font-medium">{v.title}</span>
+                      {/* En el móvil, tocar el periodo lo abre para editarlo; en el ordenador están los botones. */}
+                      <Link href={`${base}&edit=${v.id}&vista=periodos`} scroll={false} className="min-w-0 flex-1 font-medium md:pointer-events-none">{v.title}</Link>
                       <span className={`badge ${k.badge}`}>{k.label}</span>
-                      <Link href={`${base}&edit=${v.id}#${FORM_ID}`} className="btn btn-sm">Editar</Link>
-                      <DeleteButton table="vacations" id={v.id} back={base} />
+                      <span className="flex gap-2 max-md:hidden">
+                        <Link href={`${base}&edit=${v.id}#${FORM_ID}`} className="btn btn-sm">Editar</Link>
+                        <DeleteButton table="vacations" id={v.id} back={base} />
+                      </span>
                     </div>
                     <p className="text-xs text-gray-500">
                       {rangeLabel(v.start_date, v.end_date)} · {nat} {nat === 1 ? "día" : "días"}
@@ -200,11 +212,13 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
           )}
         </section>
 
-        <div className="flex flex-col gap-6">
-          <form id={FORM_ID} action={saveVacation} className="card flex scroll-mt-6 flex-col gap-3" key={editing?.id ?? `${formStart}_${formEnd}`}>
-            <h2 className="h2">{editing ? "Editar periodo" : "Nuevo periodo"}</h2>
+        <div className="flex flex-col gap-6 max-md:contents">
+          <Sheet key={editing?.id ?? `${formStart}_${formEnd}`} trigger="fab" title={editing ? "Editar periodo" : "Nuevo periodo"}
+            defaultOpen={!!editing || !!hasta || sp.nuevo === "1"} closeHref={editing || desde || sp.nuevo ? `${base}&vista=${vista}` : undefined}>
+          <form id={FORM_ID} action={saveVacation} className="card flex scroll-mt-6 flex-col gap-3 max-md:border-0 max-md:p-0 max-md:shadow-none">
+            <h2 className="h2 max-md:hidden">{editing ? "Editar periodo" : "Nuevo periodo"}</h2>
             {editing && <input type="hidden" name="id" value={editing.id} />}
-            <input type="hidden" name="back" value={base} />
+            <input type="hidden" name="back" value={`${base}&vista=${vista}`} />
             <Field label="Título">
               <input className="input" name="title" defaultValue={editing?.title} placeholder="Verano, Navidad, Feria…" />
             </Field>
@@ -233,14 +247,20 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
             </Field>
             <div className="flex gap-2">
               <SubmitButton>{editing ? "Guardar cambios" : "Añadir"}</SubmitButton>
-              {(editing || desde) && <Link href={base} className="btn">Cancelar</Link>}
+              {(editing || desde) && <Link href={base} className="btn max-md:hidden">Cancelar</Link>}
             </div>
           </form>
+          {editing && (
+            <div className="mt-3 flex justify-center md:hidden">
+              <DeleteButton table="vacations" id={editing.id} back={`${base}&vista=${vista}`} />
+            </div>
+          )}
+          </Sheet>
 
-          <form action={saveVacationAllowance} className="card flex flex-col gap-3">
+          <form data-panel="periodos" action={saveVacationAllowance} className="card flex flex-col gap-3">
             <h2 className="h2">Días de vacaciones en {year}</h2>
             <input type="hidden" name="year" value={year} />
-            <input type="hidden" name="back" value={base} />
+            <input type="hidden" name="back" value={`${base}&vista=periodos`} />
             <p className="text-xs text-gray-500">Días laborables que te da tu empresa este año (lo habitual son 22).</p>
             <div className="flex gap-2">
               <input className="input" type="number" name="days" min={0} max={365} step={0.5} required defaultValue={allowance} aria-label="Días de vacaciones" />
@@ -249,6 +269,7 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
           </form>
         </div>
       </div>
+      </SectionTabs>
     </div>
   );
 }

@@ -12,10 +12,18 @@ import { garminConfigured } from "@/lib/garmin/crypto";
 import { CardTitle, DbError, Empty, Field, PageHeader, Tabs } from "@/components/ui";
 import GarminCard from "@/components/GarminCard";
 import SubmitButton from "@/components/SubmitButton";
+import { SectionTabs, Sheet } from "@/components/mobile";
 
 export const maxDuration = 60;
 
-type SP = Promise<{ deporte?: string; garmin?: string; garmin_error?: string; n?: string; nuevo?: string; plan?: string; serie?: string }>;
+type SP = Promise<{ deporte?: string; garmin?: string; garmin_error?: string; n?: string; nuevo?: string; plan?: string; serie?: string; vista?: string }>;
+
+/** Apartados de Entrenos en el móvil (en el ordenador se ve todo junto). */
+const VISTAS = [
+  { id: "semana", label: "Semana" },
+  { id: "historial", label: "Historial" },
+  { id: "garmin", label: "Garmin" },
+];
 
 type Row = Pick<Workout, "id" | "sport" | "title" | "started_at" | "duration_s" | "distance_m" | "elevation_gain_m" | "avg_speed_mps" | "avg_power" | "avg_hr" | "calories" | "source" | "rpe">;
 type SetRow = {
@@ -120,24 +128,34 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
     : null;
   const todayIdx = weekdayOf(today);
   const editingPlan = sp.plan === "1";
+  // Apartado abierto en el móvil.
+  const vista = VISTAS.some((v) => v.id === sp.vista) ? sp.vista!
+    : sp.plan === "1" ? "semana"
+    : sp.garmin === "sincronizado" || sp.deporte || sp.serie ? "historial"
+    : sp.garmin || sp.garmin_error ? "garmin"
+    : "semana";
+  const sportHref = (s?: Sport) => `/entrenos?${s ? `deporte=${s}&` : ""}vista=historial`;
 
   return (
-    <div className="space-y-6">
+    <div>
       <DbError message={dbError(listRes, statsRes, accRes, planRes, setsRes, exRes)} />
       <PageHeader title="Entrenamiento">
         <Link href="/entrenos/ejercicios" className="btn"><TrendingUp className="h-4 w-4 text-gray-600" /> Progreso</Link>
-        <Link href={`/entrenos?nuevo=1${sport ? `&deporte=${sport}` : ""}#nuevo`} className="btn border-gray-900 bg-gray-900 font-semibold text-white hover:bg-gray-900 hover:text-white">
+        <Link href={`/entrenos?nuevo=1${sport ? `&deporte=${sport}` : ""}#nuevo`} className="btn border-gray-900 bg-gray-900 font-semibold text-white hover:bg-gray-900 hover:text-white max-md:hidden">
           + Entreno manual
         </Link>
       </PageHeader>
 
+      <SectionTabs id="entrenos" tabs={VISTAS} initial={vista}>
       {notice && <p className="notice-ok">{notice}</p>}
       {sp.garmin_error && <p className="notice-error">⚠️ {sp.garmin_error}</p>}
 
-      <GarminCard status={status} />
+      <div data-panel="garmin">
+        <GarminCard status={status} />
+      </div>
 
       {/* Planificación semanal */}
-      <section className="card">
+      <section data-panel="semana" className="card">
         <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
             <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
@@ -147,7 +165,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
           </div>
           <div className="flex items-center gap-2">
             <span className="w-fit rounded-full border border-gray-200 bg-gray-100 px-3 py-1 font-mono text-xs text-gray-900">Semana {isoWeek(today)}</span>
-            {!editingPlan && <Link href="/entrenos?plan=1" className="btn btn-sm">{plan.length ? "Editar plan" : "Crear plan"}</Link>}
+            {!editingPlan && <Link href="/entrenos?plan=1" scroll={false} className="btn btn-sm">{plan.length ? "Editar plan" : "Crear plan"}</Link>}
           </div>
         </div>
 
@@ -176,7 +194,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
         ) : plan.length === 0 ? (
           <Empty>Aún no tienes plan semanal. Pulsa «Crear plan» para definir tu rutina (gimnasio, rodajes, bici…).</Empty>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-7">
             {WEEKDAYS.map((day, d) => {
               const p = planByDay.get(d);
               const date = addDays(week0, d);
@@ -188,13 +206,13 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
                 : date < today && p ? { text: "✗ SALTADO", cls: "text-red-600" }
                 : { text: p ? SPORTS[p.sport as Sport]?.label.toUpperCase() ?? "" : "LIBRE", cls: "text-gray-500" };
               return (
-                <div key={d} className={`rounded-xl border p-3.5 ${isToday ? "border-gray-200 bg-gray-100" : "border-gray-200 bg-white"}`}>
+                <div key={d} className={`rounded-xl border p-3 sm:p-3.5 ${isToday ? "border-gray-200 bg-gray-100" : "border-gray-200 bg-white"}`}>
                   <div className={`mb-1 flex items-center justify-between font-mono text-[11px] ${state.cls}`}>
                     <span>{day.slice(0, 3).toUpperCase()}</span>
                     <span>{state.text}</span>
                   </div>
                   <p className="text-sm font-semibold text-gray-900">{p ? `${p.sport === "descanso" ? "😴" : SPORTS[p.sport as Sport].icon} ${p.title}` : "—"}</p>
-                  {(done || p?.details) && <p className="mt-1 text-xs text-gray-500">{done ? done.join(", ") : p?.details}</p>}
+                  {(done || p?.details) && <p className="mt-1 text-xs text-gray-500 max-md:line-clamp-2">{done ? done.join(", ") : p?.details}</p>}
                 </div>
               );
             })}
@@ -203,23 +221,23 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
       </section>
 
       {/* Resumen semana / mes */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div data-panel="semana" className="grid gap-4 sm:gap-6 lg:grid-cols-2">
         <SummaryCard title="Esta semana" totals={week} />
         <SummaryCard title="Este mes" totals={month} />
       </div>
 
       {/* Selector de deporte */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-3">
-        <SportTab href="/entrenos" active={!sport}>Todos</SportTab>
-        <SportTab href="/entrenos?deporte=gimnasio" active={sport === "gimnasio"}><Dumbbell className="h-4 w-4" /> Fuerza (gimnasio)</SportTab>
-        <SportTab href="/entrenos?deporte=carrera" active={sport === "carrera"}>{SPORTS.carrera.icon} Running</SportTab>
-        <SportTab href="/entrenos?deporte=bici" active={sport === "bici"}>{SPORTS.bici.icon} Bici</SportTab>
-        <SportTab href="/entrenos?deporte=natacion" active={sport === "natacion"}>{SPORTS.natacion.icon} Natación</SportTab>
-        <SportTab href="/entrenos?deporte=otro" active={sport === "otro"}>{SPORTS.otro.icon} Otros</SportTab>
+      <div data-panel="historial" className="no-scrollbar flex flex-wrap items-center gap-2 border-b border-gray-200 pb-3 max-md:-mx-4 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-4">
+        <SportTab href={sportHref()} active={!sport}>Todos</SportTab>
+        <SportTab href={sportHref("gimnasio")} active={sport === "gimnasio"}><Dumbbell className="h-4 w-4" /> Fuerza<span className="max-md:hidden">&nbsp;(gimnasio)</span></SportTab>
+        <SportTab href={sportHref("carrera")} active={sport === "carrera"}>{SPORTS.carrera.icon} Running</SportTab>
+        <SportTab href={sportHref("bici")} active={sport === "bici"}>{SPORTS.bici.icon} Bici</SportTab>
+        <SportTab href={sportHref("natacion")} active={sport === "natacion"}>{SPORTS.natacion.icon} Natación</SportTab>
+        <SportTab href={sportHref("otro")} active={sport === "otro"}>{SPORTS.otro.icon} Otros</SportTab>
       </div>
 
       {sport === "gimnasio" && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div data-panel="historial" className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
           <form id="registro" action={quickGymLog} className="card h-fit flex flex-col gap-4 lg:col-span-5">
             <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
               <PlusSquare className="h-4 w-4 text-gray-600" /> Registrar serie / ejercicio
@@ -272,7 +290,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
       )}
 
       {/* Historial */}
-      <section className="card">
+      <section data-panel="historial" className="card">
         <CardTitle title={sport ? `Historial · ${SPORTS[sport].label}` : "Historial de entrenos"} accent="amber">
           <span className="rounded-lg bg-gray-100 px-2.5 py-1 font-mono text-xs text-gray-600">
             {sport && sport !== "gimnasio" && month.get(sport)?.meters
@@ -305,7 +323,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
       </section>
 
       {/* Horas por semana */}
-      <section className="card">
+      <section data-panel="semana" className="card">
         <CardTitle title="Horas por semana (últimas 8)" accent="amber" />
         <div className="flex h-40 items-end gap-2">
           {weekly.map((w) => (
@@ -327,16 +345,18 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
         </div>
       </section>
 
-      {sp.nuevo === "1" && (
-        <form id="nuevo" action={saveWorkout} className="card flex flex-col gap-4">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900"><Timer className="h-4 w-4 text-gray-600" /> Nuevo entreno manual</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
+      {/* En el ordenador solo aparece con «+ Entreno manual»; en el móvil se abre con el botón +. */}
+      <div className={sp.nuevo === "1" ? "contents" : "max-md:contents md:hidden"}>
+        <Sheet trigger="fab" title="Nuevo entreno manual" defaultOpen={sp.nuevo === "1"} closeHref={sp.nuevo === "1" ? `/entrenos?vista=${vista}` : undefined}>
+        <form id="nuevo" action={saveWorkout} className="card flex flex-col gap-4 max-md:border-0 max-md:p-0 max-md:shadow-none">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900 max-md:hidden"><Timer className="h-4 w-4 text-gray-600" /> Nuevo entreno manual</h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Field label="Deporte">
               <select className="input" name="sport" defaultValue={sport ?? "carrera"}>
                 {SPORT_ORDER.map((s) => <option key={s} value={s}>{SPORTS[s].icon} {SPORTS[s].label}</option>)}
               </select>
             </Field>
-            <Field label="Título *"><input className="input" name="title" required placeholder="Rodaje Z2, Series 1000 m, Pierna…" /></Field>
+            <Field label="Título *" className="max-sm:col-span-2 max-sm:row-start-1"><input className="input" name="title" required placeholder="Rodaje Z2, Series 1000 m, Pierna…" /></Field>
             <Field label="Fecha y hora *"><input className="input font-mono" type="datetime-local" name="started_at" required defaultValue={`${today}T18:00`} /></Field>
             <Field label="Duración (min)"><input className="input font-mono" name="duration_min" type="number" step="1" min="0" inputMode="numeric" /></Field>
             <Field label="Distancia (km)"><input className="input font-mono" name="distance_km" type="text" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" /></Field>
@@ -348,10 +368,12 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
           <Field label="Notas"><textarea className="input" name="notes" rows={2} /></Field>
           <div className="flex gap-2">
             <SubmitButton className="btn border-gray-900 bg-gray-900 font-semibold text-white hover:bg-gray-900 hover:text-white">Guardar y añadir detalles</SubmitButton>
-            <Link href="/entrenos" className="btn">Cancelar</Link>
+            <Link href="/entrenos" className="btn max-md:hidden">Cancelar</Link>
           </div>
         </form>
-      )}
+        </Sheet>
+      </div>
+      </SectionTabs>
     </div>
   );
 }
@@ -360,7 +382,8 @@ function SportTab({ href, active, children }: { href: string; active: boolean; c
   return (
     <Link
       href={href}
-      className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm transition-all ${
+      scroll={false}
+      className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm transition-all max-md:px-3 ${
         active ? "bg-gray-900 font-semibold text-white" : "border border-gray-200 bg-white font-medium text-gray-700 hover:text-white"
       }`}
     >

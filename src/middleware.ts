@@ -1,9 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Rutas sin sesión: la del Atajo se protege sola (con su propia clave); el manifest
+// Rutas sin sesión: las de los Atajos se protegen solas (con su propia clave); el manifest
 // lo pide el iPhone al instalar la app y no lleva datos.
-const PUBLIC_PATHS = ["/api/compras/lista", "/manifest.webmanifest"];
+const PUBLIC_PATHS = ["/api/compras/lista", "/api/finanzas/gasto", "/manifest.webmanifest"];
 
 export async function middleware(request: NextRequest) {
   if (PUBLIC_PATHS.includes(request.nextUrl.pathname)) return NextResponse.next();

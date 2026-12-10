@@ -59,6 +59,14 @@ Notas:
 - La sincronización va de la agenda a Google. Los cambios que hagas directamente en Google no vuelven a la agenda. Si borras un aviso en Google y luego editas la tarea en la agenda, se vuelve a crear.
 - El aviso "Predeterminado de Google" usa los avisos por defecto de tu calendario. Puedes elegir "Sin aviso" o desde "a la hora del evento" hasta "1 semana antes".
 
+### Apuntar gastos con Siri
+
+Con un Atajo del iPhone puedes decir «Oye Siri, apuntar gasto» y dictar el gasto («12,50 en gasolina», «Mercadona 34 euros», «ayer 8 € café»). La agenda saca el importe y el concepto, y pone sola la categoría.
+
+1. Ejecuta `supabase/migrations/0013_atajo_gastos.sql` en el SQL Editor de Supabase.
+2. En la app, ve a **Finanzas → Movimientos → Apuntar gastos con Siri**. Copia la dirección privada, o créala si no la tienes. Es la misma que la del Atajo de la compra.
+3. Sigue los pasos de «Cómo crear el Atajo» que aparecen allí.
+
 ### Recordatorios del iPhone
 
 Cada tarea pendiente tiene un botón 🔔 **Recordatorio**. Desde el iPhone (o el iPad o el Mac) abre la app **Atajos** y crea el recordatorio con el título, las notas, la prioridad y un aviso a las 9:00 del día de la tarea. Es en un solo sentido: si luego cambias o completas la tarea en la agenda, el recordatorio no cambia.
