@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Landmark, LineChart, PiggyBank, Receipt, Repeat, Scale, Wallet } from "lucide-react";
+import { headers } from "next/headers";
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Landmark, Mic, LineChart, PiggyBank, Receipt, Repeat, Scale, Wallet } from "lucide-react";
 import { dbError } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, addMonths, eur, fmtDate, isYearMonth, monthLabel, todayISO } from "@/lib/format";
@@ -7,7 +8,7 @@ import { currentPeriodYm, loadPaydays, period, periodDays, periodLabel } from "@
 import {
   EXPENSE_CATEGORIES, INCOME_CATEGORIES, INVESTMENT_CATEGORIES, KIND_LIST, KINDS, SAVINGS_CATEGORIES, isKind, type Transaction,
 } from "@/lib/types";
-import { saveBalances, saveRecurring, saveTransaction } from "@/lib/actions";
+import { regenerateShortcutToken, saveBalances, saveRecurring, saveTransaction } from "@/lib/actions";
 import { loadBalances } from "@/lib/balances";
 import { ensureRecurring } from "@/lib/recurring";
 import { CardTitle, DbError, Empty, Field, Kpi, PageHeader, Tabs } from "@/components/ui";
@@ -16,7 +17,7 @@ import SubmitButton from "@/components/SubmitButton";
 import DeleteButton from "@/components/DeleteButton";
 import { SectionTabs, Sheet } from "@/components/mobile";
 
-type SP = Promise<{ month?: string; cat?: string; tipo?: string; edit?: string; fijo?: string; saldos?: string; vista?: string }>;
+type SP = Promise<{ month?: string; cat?: string; tipo?: string; edit?: string; fijo?: string; saldos?: string; vista?: string; nuevo?: string }>;
 
 /** Apartados de Finanzas en el móvil (en el ordenador se ve todo junto). */
 const VISTAS = [
@@ -56,12 +57,18 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
   const months = Array.from({ length: 6 }, (_, i) => addMonths(ym, i - 5));
   const periods = months.map((m) => period(m, paydays, today));
 
-  const [mainRes, histRes, bal] = await Promise.all([
+  const [mainRes, histRes, bal, tokenRes] = await Promise.all([
     supabase.from("transactions").select("*").gte("date", cur.start).lt("date", cur.end)
       .order("date", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("transactions").select("kind,amount,date").gte("date", periods[0].start).lt("date", cur.end),
     loadBalances(supabase),
+    supabase.from("shortcut_tokens").select("token").maybeSingle(),
   ]);
+  // Dirección privada para el Atajo de Siri que apunta gastos (misma clave que el de la compra).
+  const token = (tokenRes.data as { token: string } | null)?.token;
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const siriUrl = token ? `${origin}/api/finanzas/gasto?token=${token}` : null;
   const all = ((mainRes.data ?? []) as Transaction[]).map((t) => ({ ...t, amount: Number(t.amount) }));
   const editing = editRes.data as Transaction | null;
 
@@ -184,7 +191,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
 
       <div className="grid grid-cols-1 gap-6 max-md:contents lg:grid-cols-12">
         <Sheet key={editing?.id ?? "new"} trigger="fab" title={editing ? "Editar movimiento" : "Nuevo movimiento"}
-          defaultOpen={!!editing} closeHref={editing ? inVista("movimientos") : undefined}>
+          defaultOpen={!!editing || sp.nuevo === "1"} closeHref={editing ? inVista("movimientos") : sp.nuevo ? inVista(vista) : undefined}>
         <form id="nuevo" action={saveTransaction} className="group card h-fit flex flex-col gap-4 lg:col-span-5 max-md:border-0 max-md:p-0 max-md:shadow-none">
           <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900 max-md:hidden">
             <Receipt className="h-4 w-4 text-gray-400" /> {editing ? "Editar movimiento" : "Registrar movimiento"}
@@ -468,6 +475,8 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
           </>
         )}
       </section>
+
+      <SiriCard url={siriUrl} back={inVista("movimientos")} />
       </SectionTabs>
     </div>
   );
@@ -482,5 +491,47 @@ function Balance({ label, icon, value, color }: { label: string; icon: React.Rea
       </div>
       <p className={`font-mono text-lg font-bold ${color}`}>{eur(value)}</p>
     </div>
+  );
+}
+
+/** Instrucciones del Atajo «Apuntar gasto»: le dictas a Siri «12,50 en gasolina» y se guarda como gasto. */
+function SiriCard({ url, back }: { url: string | null; back: string }) {
+  return (
+    <section data-panel="movimientos" className="card flex flex-col gap-3">
+      <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
+        <Mic className="h-4 w-4 text-gray-400" /> Apuntar gastos con Siri
+      </h2>
+      <p className="text-xs text-gray-500">
+        Di «Oye Siri, apuntar gasto» y luego, por ejemplo, «12,50 en gasolina», «Mercadona 34 euros» o «ayer 8 € café».
+        La categoría se pone sola: la del último gasto con ese concepto o la que corresponda (gasolina → Transporte).
+      </p>
+      {url ? (
+        <>
+          <Field label="Dirección para el Atajo (cópiala)">
+            <input className="input font-mono text-xs" readOnly value={url} />
+          </Field>
+          <p className="text-xs text-gray-500">
+            Es privada y es la misma que la del Atajo de la compra: quien la tenga puede apuntarte gastos y ver tu lista del súper.
+            Si la cambias en Compras, pega la nueva en los dos Atajos.
+          </p>
+          <details className="text-xs text-gray-700">
+            <summary className="cursor-pointer font-medium text-gray-900">Cómo crear el Atajo (una vez)</summary>
+            <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-4">
+              <li>En la app <b>Atajos</b>, pulsa <b>+</b> y llámalo «Apuntar gasto» (es lo que le dirás a Siri).</li>
+              <li>Añade <b>Dictar texto</b> (idioma: español).</li>
+              <li>Añade <b>Obtener contenido de URL</b> y pega la dirección. En «Mostrar más»: método <b>POST</b>, cuerpo <b>JSON</b>, y añade un campo de texto con la clave <code>texto</code> y el valor <b>Texto dictado</b>.</li>
+              <li>Añade <b>Obtener valor del diccionario</b> con la clave <code>mensaje</code>, sobre «Contenido de la URL».</li>
+              <li>Añade <b>Mostrar notificación</b> con ese valor, para ver qué se ha apuntado.</li>
+            </ol>
+            <p className="mt-2 text-gray-500">Si algo sale mal (por ejemplo, no se entiende el importe), la notificación te lo dice y no se apunta nada.</p>
+          </details>
+        </>
+      ) : (
+        <form action={regenerateShortcutToken}>
+          <input type="hidden" name="back" value={back} />
+          <SubmitButton className="btn btn-sm">Crear dirección para el Atajo</SubmitButton>
+        </form>
+      )}
+    </section>
   );
 }

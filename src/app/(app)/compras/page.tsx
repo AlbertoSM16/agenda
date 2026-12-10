@@ -11,6 +11,7 @@ import {
 import { DbError, Empty, Field, PageHeader, Tabs } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
 import DeleteButton from "@/components/DeleteButton";
+import { Sheet } from "@/components/mobile";
 
 type SP = Promise<{ edit?: string; lista?: string; gcal?: string }>;
 
@@ -100,7 +101,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: SP 
                         </label>
                         <SubmitButton className="btn btn-sm border-gray-900 text-emerald-700">✓ Comprado</SubmitButton>
                       </form>
-                      <Link href={`${back}&edit=${i.id}`} className="btn btn-sm">Editar</Link>
+                      <Link href={`${back}&edit=${i.id}`} scroll={false} className="btn btn-sm">Editar</Link>
                       <form action={setShoppingStatus}>
                         <input type="hidden" name="id" value={i.id} />
                         <input type="hidden" name="status" value="descartado" />
@@ -151,8 +152,10 @@ export default async function ShoppingPage({ searchParams }: { searchParams: SP 
           )}
         </div>
 
-        <form action={saveShoppingItem} className="card h-fit flex flex-col gap-3 lg:sticky lg:top-8" key={editing?.id ?? "new"}>
-          <h2 className="h2">{editing ? "Editar artículo" : "Añadir a la lista"}</h2>
+        <Sheet key={editing?.id ?? "new"} trigger="fab" title={editing ? "Editar artículo" : "Añadir a la lista"}
+          defaultOpen={!!editing} closeHref={editing ? back : undefined}>
+        <form action={saveShoppingItem} className="card h-fit flex flex-col gap-3 lg:sticky lg:top-8 max-md:border-0 max-md:p-0 max-md:shadow-none">
+          <h2 className="h2 max-md:hidden">{editing ? "Editar artículo" : "Añadir a la lista"}</h2>
           {editing && <input type="hidden" name="id" value={editing.id} />}
           <input type="hidden" name="back" value={back} />
           <Field label="¿Qué quieres comprar? *">
@@ -176,9 +179,10 @@ export default async function ShoppingPage({ searchParams }: { searchParams: SP 
           </Field>
           <div className="flex gap-2">
             <SubmitButton>{editing ? "Guardar cambios" : "Añadir"}</SubmitButton>
-            {editing && <Link href={back} className="btn">Cancelar</Link>}
+            {editing && <Link href={back} className="btn max-md:hidden">Cancelar</Link>}
           </div>
         </form>
+        </Sheet>
       </div>
     </div>
   );
@@ -198,13 +202,13 @@ function SuperList({ items, reminder, shortcutUrl, header, notice, error }: {
   const bought = items.filter((i) => i.status === "comprado");
 
   const row = (i: ShoppingItem, done: boolean) => (
-    <li key={i.id} className="flex items-center gap-3 py-2.5">
+    <li key={i.id} className="flex items-center gap-3 py-2.5 max-md:py-3">
       <form action={toggleSuperItem}>
         <input type="hidden" name="id" value={i.id} />
         <input type="hidden" name="done" value={done ? "0" : "1"} />
         <input type="hidden" name="back" value={back} />
         <button
-          className={`flex h-5 w-5 items-center justify-center rounded border text-xs ${
+          className={`flex h-5 w-5 items-center justify-center rounded border text-xs max-md:h-6 max-md:w-6 ${
             done ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 hover:border-gray-900"
           }`}
           title={done ? "Volver a la lista" : "Marcar como comprado"}

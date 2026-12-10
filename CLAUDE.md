@@ -3,7 +3,7 @@
 Agenda personal de Alberto, de **un solo usuario**: tareas, finanzas (gastos, ingresos y ahorro), lista de compras, calendario de vacaciones y entrenamientos sincronizados con Garmin. **Todo el texto de la interfaz va en español** (España). El usuario se comunica en español.
 
 ## Stack
-- Next.js 15 (App Router, Server Components + **Server Actions**, sin API propia salvo `src/app/api/google/*` y `src/app/api/compras/lista`), React 19, TypeScript estricto.
+- Next.js 15 (App Router, Server Components + **Server Actions**, sin API propia salvo `src/app/api/google/*`, `src/app/api/compras/lista` y `src/app/api/finanzas/gasto`), React 19, TypeScript estricto.
 - Tailwind CSS 3 (tema oscuro, ver "Diseño"), iconos `lucide-react`, fuentes Inter + JetBrains Mono vía `next/font`.
 - Supabase (Postgres + Auth) con `@supabase/ssr`. Sin ORM: consultas con `supabase.from(...)`.
 - Despliegue en **Vercel** (proyecto `agenda1`). Ojo: el proyecto de Vercel estuvo conectado al repo `AlbertoSM16/agenda1`, mientras que el remoto local es `AlbertoSM16/agenda`. Comprueba de qué repo despliega Vercel antes de dar por hecho que un push llega a producción.
@@ -56,7 +56,7 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 
 ## Base de datos (Supabase)
 - Cada tabla: `id uuid`, `user_id uuid default auth.uid()`, RLS con la política `"solo propietario"` y **`grant select, insert, update, delete … to authenticated`**. Los proyectos nuevos de Supabase NO dan permisos automáticos a la API: sin el GRANT, las consultas fallan con *permission denied* y la app sale vacía.
-- Las migraciones nuevas van en `supabase/migrations/000N_nombre.sql` (la siguiente es la **0013**). Recuérdale al usuario que tiene que ejecutarlas en el SQL Editor; no hay CLI de Supabase conectada.
+- Las migraciones nuevas van en `supabase/migrations/000N_nombre.sql` (la siguiente es la **0014**). Recuérdale al usuario que tiene que ejecutarlas en el SQL Editor; no hay CLI de Supabase conectada.
 - Las secciones de Agenda (eventos) y Notas se quitaron en diciembre de 2026. Las tablas `events` y `notes` siguen en Supabase con los datos antiguos, pero la app ya no las usa.
 - Tablas: `tasks`, `transactions` (`kind`: gasto | ingreso | ahorro | inversion; ahorro e inversión NO son gasto; `from_savings` = gasto pagado con lo ahorrado: cuenta como gasto pero resta del ahorro, no de la cuenta), `finance_balances` (saldos de partida, ver `src/lib/balances.ts`), `recurring_transactions` (gastos fijos; los genera `ensureRecurring` en `src/lib/recurring.ts` al abrir Finanzas o el Resumen), `shopping_items` (`list`: deseos | super; el súper es una lista rápida sin precio), `google_accounts`, `shortcut_tokens` (clave del Atajo del iPhone), `garmin_accounts`, `workouts`, `exercises`, `workout_sets`, `training_plan`, `vacations` (`kind`: vacaciones | asuntos | festivo | otro; de `start_date` a `end_date` incluidos; solo `vacaciones` gasta del cupo, contando lunes a viernes sin festivos), `vacation_allowance` (días de vacaciones por año; si no hay fila se usan 22).
 - Para probar una migración: Postgres en Docker con un esquema `auth` simulado (`auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`, roles `authenticated`/`anon`).
@@ -81,10 +81,12 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - Formularios dentro de hoja: quita el aspecto de tarjeta en el móvil (`max-md:border-0 max-md:p-0 max-md:shadow-none`) y oculta su título (`max-md:hidden`), porque ya lo pone la hoja.
 - `.input` mide 16 px en el móvil para que el iPhone no haga zoom al tocar un campo.
 - App instalable: `src/app/manifest.ts`, iconos en `public/icons/` y `src/app/apple-icon.png` (regenerables con Inter SemiBold, "MA" blanco sobre tinta). `/manifest.webmanifest` está en `PUBLIC_PATHS` del middleware. `viewportFit: "cover"`: usa `env(safe-area-inset-*)` en lo que vaya pegado a los bordes.
-- Hecho en Finanzas (Resumen / Movimientos / Fijos / Saldos). Pendiente: Resumen, Tareas, Entrenos, Compras y Vacaciones.
+- Pestañas: Finanzas (Resumen / Movimientos / Fijos / Saldos), Entrenos (Semana / Historial / Garmin), Vacaciones (Calendario / Periodos y cupo). Tareas, Compras (Deseos) y Vacaciones abren su formulario con el botón +.
+- `?nuevo=1` abre directamente la hoja de alta (Finanzas, Tareas, Vacaciones, Entrenos): lo usan los botones rápidos del Resumen.
 
 ## Integraciones
 - **Google Calendar** (`src/lib/google.ts`): sincroniza solo de la agenda a Google. Las **tareas con fecha y hora** se copian como evento de 15 min con aviso (`upsertGoogleTask`); al marcarlas hechas se borra. Las tareas `kind='compra'` ("Hacer la compra") **no** van a Google. Variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. La conexión (conectar, sincronizar, desconectar) está en Tareas. Si falla, la tarea se guarda igualmente y se avisa con `?gcal=error_sync`.
+- **Atajo «Apuntar gasto» (Siri)**: `POST /api/finanzas/gasto?token=…` con JSON `{ texto }` (lo dictado: "12,50 en gasolina", "ayer 8 € café") o `{ cantidad, concepto, categoria?, metodo?, fecha? }`; responde `{ ok, mensaje }`. `src/lib/expense-text.ts` saca importe, concepto y "ayer", y adivina la categoría por palabras clave. Inserta con la función `shortcut_add_expense` (`security definer`, migración 0013), que usa la **misma clave** que el Atajo de la compra (`shortcut_tokens`); si no le llega categoría, usa la del último gasto con el mismo concepto, luego la adivinada, luego "Otros". Las instrucciones están en Finanzas → Movimientos. Sin Apple Pay (el usuario no lo quiere).
 - **Atajo del iPhone (Recordatorios)**: "Hacer la compra" se lleva a Recordatorios con un Atajo de iOS que lee `GET /api/compras/lista?token=…` (JSON `{ titulo, lista, productos, fecha }`). La ruta no usa sesión (está en `PUBLIC_PATHS` del middleware): llama con la clave anónima a la función `shortcut_super_list(token)` (`security definer`, migración 0011). La clave se crea o se cambia en Compras → Súper (`regenerateShortcutToken`).
 - **Garmin** (API NO oficial, `src/lib/garmin/`):
   - `sso.ts` replica el login de *garth* (SSO → ticket → OAuth1 → OAuth2), con soporte de MFA. Usa solo `fetch` + `node:crypto` y debe seguir siendo compatible con Node strip-types (sin enums ni parameter properties, imports de tipos con `import type`), porque lo usa `scripts/garmin-login.ts`.

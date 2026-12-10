@@ -10,8 +10,9 @@ import { googleConfigured } from "@/lib/google";
 import { DbError, Empty, Field, PageHeader, Tabs } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
 import DeleteButton from "@/components/DeleteButton";
+import { Sheet } from "@/components/mobile";
 
-type SP = Promise<{ ver?: string; edit?: string; gcal?: string }>;
+type SP = Promise<{ ver?: string; edit?: string; gcal?: string; nuevo?: string }>;
 
 const GCAL_MESSAGES: Record<string, { text: string; ok: boolean }> = {
   conectado: { text: "Google Calendar conectado. Las tareas con fecha y hora tendrán aviso en el móvil.", ok: true },
@@ -61,7 +62,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
   const back = `/tareas?ver=${ver}`;
 
   return (
-    <div>
+    <div className="flex flex-col">
       <DbError message={dbError(mainRes, editRes)} />
       <PageHeader title="Tareas">
         <Tabs
@@ -75,11 +76,11 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
 
       {gcalMsg && <p className={`mb-4 ${gcalMsg.ok ? "notice-ok" : "notice-error"}`}>{gcalMsg.text}</p>}
 
-      <div className="card mb-6 flex flex-wrap items-center gap-3 py-3">
+      <div className="card mb-6 flex flex-wrap items-center gap-3 py-3 max-md:order-last max-md:mb-0 max-md:mt-6">
         <span className="text-sm">
           <b>Google Calendar:</b>{" "}
           {googleAccount ? <>conectado{googleAccount.email ? ` (${googleAccount.email})` : ""}</> : "no conectado"}
-          <span className="block text-xs text-gray-500">Las tareas con fecha y hora se copian a Google con aviso en el móvil.</span>
+          <span className="block text-xs text-gray-500 max-md:hidden">Las tareas con fecha y hora se copian a Google con aviso en el móvil.</span>
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
           {googleAccount ? (
@@ -117,7 +118,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
                       <input type="hidden" name="done" value={done ? "0" : "1"} />
                       <input type="hidden" name="back" value={back} />
                       <button
-                        className={`mt-0.5 flex h-5 w-5 items-center justify-center rounded border text-xs ${
+                        className={`mt-0.5 flex h-5 w-5 items-center justify-center rounded border text-xs max-md:h-6 max-md:w-6 ${
                           done ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 hover:bg-emerald-50"
                         }`}
                         title={done ? "Marcar como pendiente" : "Marcar como hecha"}
@@ -125,7 +126,8 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
                         {done && "✓"}
                       </button>
                     </form>
-                    <div className="min-w-0 flex-1">
+                    {/* En el móvil, tocar la tarea la abre para editarla; en el ordenador están los botones. */}
+                    <Link href={`${back}&edit=${t.id}`} scroll={false} className="min-w-0 flex-1 md:pointer-events-none">
                       <p className={`text-sm font-medium ${done ? "text-gray-400 line-through" : ""}`}>{t.title}</p>
                       {t.description && <p className="whitespace-pre-wrap text-xs text-gray-500">{t.description}</p>}
                       <div className="mt-1 flex flex-wrap gap-1">
@@ -141,15 +143,17 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
                           <span className="badge bg-emerald-50 text-emerald-700" title="Con aviso en Google Calendar">Aviso ✓</span>
                         )}
                       </div>
-                    </div>
+                    </Link>
                     <div className="flex gap-1">
                       {!done && (
                         <a href={reminderUrl(t)} className="btn btn-sm" title="Crear en Recordatorios del iPhone" aria-label="Crear en Recordatorios del iPhone">
                           <BellPlus className="h-3.5 w-3.5 text-sky-600" /><span className="hidden sm:inline">Recordatorio</span>
                         </a>
                       )}
-                      <Link href={`${back}&edit=${t.id}`} className="btn btn-sm">Editar</Link>
-                      <DeleteButton table="tasks" id={t.id} back={back} />
+                      <span className="flex gap-1 max-md:hidden">
+                        <Link href={`${back}&edit=${t.id}`} className="btn btn-sm">Editar</Link>
+                        <DeleteButton table="tasks" id={t.id} back={back} />
+                      </span>
                     </div>
                   </li>
                 );
@@ -158,8 +162,10 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
           )}
         </section>
 
-        <form action={saveTask} className="card h-fit flex flex-col gap-3 lg:sticky lg:top-8" key={editing?.id ?? "new"}>
-          <h2 className="h2">{editing ? "Editar tarea" : "Nueva tarea"}</h2>
+        <Sheet key={editing?.id ?? "new"} trigger="fab" title={editing ? "Editar tarea" : "Nueva tarea"}
+          defaultOpen={!!editing || sp.nuevo === "1"} closeHref={editing || sp.nuevo ? back : undefined}>
+        <form action={saveTask} className="card h-fit flex flex-col gap-3 lg:sticky lg:top-8 max-md:border-0 max-md:p-0 max-md:shadow-none">
+          <h2 className="h2 max-md:hidden">{editing ? "Editar tarea" : "Nueva tarea"}</h2>
           {editing && <input type="hidden" name="id" value={editing.id} />}
           {editing && <input type="hidden" name="kind" value={editing.kind} />}
           <input type="hidden" name="back" value={back} />
@@ -196,9 +202,15 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
           </div>
           <div className="flex gap-2">
             <SubmitButton>{editing ? "Guardar cambios" : "Añadir tarea"}</SubmitButton>
-            {editing && <Link href={back} className="btn">Cancelar</Link>}
+            {editing && <Link href={back} className="btn max-md:hidden">Cancelar</Link>}
           </div>
         </form>
+        {editing && (
+          <div className="mt-3 flex justify-center md:hidden">
+            <DeleteButton table="tasks" id={editing.id} back={back} />
+          </div>
+        )}
+        </Sheet>
       </div>
     </div>
   );

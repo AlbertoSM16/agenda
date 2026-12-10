@@ -97,17 +97,21 @@ export default async function Dashboard() {
   const nextVDays = nextV ? workingDays(nextV, vacs) : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <DbError message={dbError(payRes, recRes, tasks, txs, lastTxs, shopping, trainings, plan, bal.res, bal.movRes ?? {})} />
       <PageHeader title="Resumen general">
-        <QuickAction href="/finanzas#nuevo" color="emerald" label="Movimiento €" />
-        <QuickAction href="/entrenos?deporte=gimnasio#registro" color="amber" label="Entreno" />
-        <QuickAction href="/tareas" color="sky" label="Tarea" />
-        <QuickAction href="/vacaciones" color="sky" label="Vacaciones" />
+        {/* En el móvil, una fila deslizable; cada botón abre directamente el formulario. */}
+        <div className="no-scrollbar flex gap-2 max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:overflow-x-auto max-md:px-4">
+          <QuickAction href="/finanzas?nuevo=1#nuevo" color="emerald" label="Movimiento €" />
+          <QuickAction href="/tareas?nuevo=1" color="sky" label="Tarea" />
+          <QuickAction href="/entrenos?deporte=gimnasio&vista=historial#registro" color="amber" label="Entreno" />
+          <QuickAction href="/vacaciones?nuevo=1#vacacion-form" color="sky" label="Vacaciones" />
+        </div>
       </PageHeader>
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:gap-6">
+        <div className="col-span-2 md:col-span-1 [&>*]:h-full">
         <Kpi
           href="/finanzas" accent="emerald" label="Balance de la nómina" icon={<TrendingUp className="h-4 w-4" />}
           value={eur(available)} extra={savingRate ? `${savingRate}% ahorrado` : undefined}
@@ -115,6 +119,7 @@ export default async function Dashboard() {
             ? `En cuenta ${eur(bal.current.cash)} · ahorrado ${eur(bal.current.savings)} · invertido ${eur(bal.current.investment)}`
             : `${periodLabel(pay)} · ingresos ${eur(income)} · gastos ${eur(expense)}${savings + invested ? ` · ahorro e inversión ${eur(savings + invested)}` : ""}`}
         />
+        </div>
         <Kpi
           href="/tareas" accent="indigo" label="Tareas hoy" icon={<CheckSquare className="h-4 w-4" />}
           value={`${pendingToday.length} pendiente${pendingToday.length === 1 ? "" : "s"}`} extra={`de ${todayTasks.length} hoy`}
@@ -122,13 +127,13 @@ export default async function Dashboard() {
         />
         <Kpi
           href="/entrenos" accent="amber" label="Entrenamiento hoy" icon={<Flame className="h-4 w-4" />}
-          value={<span className="font-sans text-xl">{todayDone[0]?.title ?? todayPlan?.title ?? "Sin plan"}</span>}
+          value={<span className="font-sans text-base sm:text-xl">{todayDone[0]?.title ?? todayPlan?.title ?? "Sin plan"}</span>}
           extra={todayDone.length ? "✓ hecho" : WEEKDAYS[todayIdx]}
           hint={<>{todayPlan?.details ?? (planDays.length ? "Día libre" : "Define tu plan semanal en Entrenamiento")} · <span className="font-mono text-gray-600">{weekWs.length}{plannedSessions ? `/${plannedSessions}` : ""}</span> esta semana</>}
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
         {/* Hoy */}
         <section className="card flex flex-col justify-between lg:col-span-5">
           <div>
@@ -240,7 +245,7 @@ export default async function Dashboard() {
         </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
         <section className="card">
           <CardTitle title="Tareas pendientes" accent="sky" href="/tareas" />
           {openTasks.length === 0 ? (
@@ -331,7 +336,7 @@ export default async function Dashboard() {
 
 function QuickAction({ href, label }: { href: string; color?: string; label: string }) {
   return (
-    <Link href={href} className="btn text-xs">
+    <Link href={href} className="btn shrink-0 whitespace-nowrap text-xs">
       <Plus className="h-3.5 w-3.5" aria-hidden /> {label}
     </Link>
   );
