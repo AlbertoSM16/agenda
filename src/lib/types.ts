@@ -31,6 +31,13 @@ export interface Task {
   kind: "tarea" | "compra";
 }
 
+/** Presupuesto de gasto de una categoría por periodo de nómina. */
+export interface Budget {
+  id: string;
+  category: string;
+  amount: number;
+}
+
 export interface Transaction {
   id: string;
   kind: "gasto" | "ingreso" | "ahorro" | "inversion";

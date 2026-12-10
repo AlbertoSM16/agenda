@@ -3,7 +3,7 @@
 Agenda personal de Alberto, de **un solo usuario**: tareas, finanzas (gastos, ingresos y ahorro), lista de compras, calendario de vacaciones y entrenamientos sincronizados con Garmin. **Todo el texto de la interfaz va en español** (España). El usuario se comunica en español.
 
 ## Stack
-- Next.js 15 (App Router, Server Components + **Server Actions**, sin API propia salvo `src/app/api/google/*`, `src/app/api/compras/lista` y `src/app/api/finanzas/gasto`), React 19, TypeScript estricto.
+- Next.js 15 (App Router, Server Components + **Server Actions**, sin API propia salvo `src/app/api/google/*`, `src/app/api/compras/lista`, `src/app/api/finanzas/gasto` y `src/app/api/cron`), React 19, TypeScript estricto.
 - Tailwind CSS 3 (tema oscuro, ver "Diseño"), iconos `lucide-react`, fuentes Inter + JetBrains Mono vía `next/font`.
 - Supabase (Postgres + Auth) con `@supabase/ssr`. Sin ORM: consultas con `supabase.from(...)`.
 - Despliegue en **Vercel** (proyecto `agenda1`). Ojo: el proyecto de Vercel estuvo conectado al repo `AlbertoSM16/agenda1`, mientras que el remoto local es `AlbertoSM16/agenda`. Comprueba de qué repo despliega Vercel antes de dar por hecho que un push llega a producción.
@@ -25,6 +25,10 @@ src/app/(app)/<sección>/page.tsx  tareas, finanzas, compras, vacaciones, entren
 src/app/(app)/page.tsx            panel "Resumen"
 src/lib/actions.ts                Server Actions generales (tareas, Google Calendar, finanzas, compras, vacaciones, deleteRow)
 src/lib/actions-entrenos.ts       Server Actions de entrenos, plan semanal y Garmin
+src/lib/actions-avisos.ts         Server Actions de avisos (suscripción del dispositivo, prueba, preferencias)
+src/lib/notifications.ts          qué avisar y cuándo (lo usa la tarea programada)
+src/lib/push.ts                   envío de Web Push con VAPID
+src/lib/supabase/admin.ts         cliente con la clave de servicio: SOLO en /api/cron
 src/lib/form.ts                   helpers str/num/back/required/withParam para leer FormData
 src/lib/format.ts                 fechas, zona horaria, euros, ritmos, duraciones
 src/lib/types.ts                  tipos + configuración visual (PRIORITIES, SPORTS, KINDS, VACATION_KINDS…)
@@ -56,9 +60,9 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 
 ## Base de datos (Supabase)
 - Cada tabla: `id uuid`, `user_id uuid default auth.uid()`, RLS con la política `"solo propietario"` y **`grant select, insert, update, delete … to authenticated`**. Los proyectos nuevos de Supabase NO dan permisos automáticos a la API: sin el GRANT, las consultas fallan con *permission denied* y la app sale vacía.
-- Las migraciones nuevas van en `supabase/migrations/000N_nombre.sql` (la siguiente es la **0014**). Recuérdale al usuario que tiene que ejecutarlas en el SQL Editor; no hay CLI de Supabase conectada.
+- Las migraciones nuevas van en `supabase/migrations/000N_nombre.sql` (la siguiente es la **0015**). Recuérdale al usuario que tiene que ejecutarlas en el SQL Editor; no hay CLI de Supabase conectada.
 - Las secciones de Agenda (eventos) y Notas se quitaron en diciembre de 2026. Las tablas `events` y `notes` siguen en Supabase con los datos antiguos, pero la app ya no las usa.
-- Tablas: `tasks`, `transactions` (`kind`: gasto | ingreso | ahorro | inversion; ahorro e inversión NO son gasto; `from_savings` = gasto pagado con lo ahorrado: cuenta como gasto pero resta del ahorro, no de la cuenta), `finance_balances` (saldos de partida, ver `src/lib/balances.ts`), `recurring_transactions` (gastos fijos; los genera `ensureRecurring` en `src/lib/recurring.ts` al abrir Finanzas o el Resumen), `shopping_items` (`list`: deseos | super; el súper es una lista rápida sin precio), `google_accounts`, `shortcut_tokens` (clave del Atajo del iPhone), `garmin_accounts`, `workouts`, `exercises`, `workout_sets`, `training_plan`, `vacations` (`kind`: vacaciones | asuntos | festivo | otro; de `start_date` a `end_date` incluidos; solo `vacaciones` gasta del cupo, contando lunes a viernes sin festivos), `vacation_allowance` (días de vacaciones por año; si no hay fila se usan 22).
+- Tablas: `tasks`, `transactions` (`kind`: gasto | ingreso | ahorro | inversion; ahorro e inversión NO son gasto; `from_savings` = gasto pagado con lo ahorrado: cuenta como gasto pero resta del ahorro, no de la cuenta), `finance_balances` (saldos de partida, ver `src/lib/balances.ts`), `recurring_transactions` (gastos fijos; los genera `ensureRecurring` en `src/lib/recurring.ts` al abrir Finanzas o el Resumen), `shopping_items` (`list`: deseos | super; el súper es una lista rápida sin precio), `google_accounts`, `shortcut_tokens` (clave del Atajo del iPhone), `garmin_accounts`, `workouts`, `exercises`, `workout_sets`, `training_plan`, `vacations` (`kind`: vacaciones | asuntos | festivo | otro; de `start_date` a `end_date` incluidos; solo `vacaciones` gasta del cupo, contando lunes a viernes sin festivos), `vacation_allowance` (días de vacaciones por año; si no hay fila se usan 22), `budgets` (límite de gasto por categoría y periodo de nómina), `push_subscriptions` (dispositivos con avisos), `notification_prefs` (qué avisos quiere; sin fila = todos), `notification_log` (avisos enviados; la clave única evita repetirlos).
 - Para probar una migración: Postgres en Docker con un esquema `auth` simulado (`auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`, roles `authenticated`/`anon`).
 - `supabase/import_*.sql` lleva **datos personales**: está en `.gitignore`. No lo subas nunca.
 
@@ -68,7 +72,7 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - Clases base en `globals.css`: `.card .card-inner .input .label .btn .btn-primary .btn-sm .badge .chip .h2 .kpi-label .notice-ok .notice-error .check`. El botón principal es tinta (`btn-primary`), no de color.
 - **Monocromo**: el color solo aparece donde informa: verde = ingreso, rojo = gasto, azul (sky) = ahorro, violeta = inversión, y las insignias de deporte/tipo de vacaciones/prioridad (`types.ts`). Las secciones NO tienen color propio (`ACCENTS` en `ui.tsx` solo pinta un punto en los KPI semánticos).
 - Insignias claras del tipo `bg-X-50 text-X-700 border-X-200`. Cifras en `font-mono`, que es Inter con números tabulares (no hay fuente monoespaciada).
-- Menú: pestañas arriba (`Nav`) desde `md`, y en móvil barra inferior (`BottomNav`) con Resumen, Tareas, Finanzas, Entrenos y "Más" (Compras, Vacaciones). Contenido centrado en `max-w-5xl`.
+- Menú: pestañas arriba (`Nav`) desde `md`, y en móvil barra inferior (`BottomNav`) con Resumen, Tareas, Finanzas, Entrenos y "Más" (Compras, Vacaciones, Avisos). Contenido centrado en `max-w-5xl`.
 - Gráficos hechos a mano (SVG/CSS): `Donut.tsx` (escala de grises) y barras con `style={{ height: % }}`. Sin librerías de gráficos.
 - Nuevas páginas: `<PageHeader title subtitle>` + `<Kpi>` + `<CardTitle href>`. Prueba también a 390 px de ancho.
 
@@ -86,6 +90,8 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 
 ## Integraciones
 - **Google Calendar** (`src/lib/google.ts`): sincroniza solo de la agenda a Google. Las **tareas con fecha y hora** se copian como evento de 15 min con aviso (`upsertGoogleTask`); al marcarlas hechas se borra. Las tareas `kind='compra'` ("Hacer la compra") **no** van a Google. Variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. La conexión (conectar, sincronizar, desconectar) está en Tareas. Si falla, la tarea se guarda igualmente y se avisa con `?gcal=error_sync`.
+- **Tarea programada** (`vercel.json` → `schedules`, cada 15 min, Europe/Madrid; Vercel Schedules en beta, Hobby = mínimo 15 min con 15 min de margen y 5.000 ejecuciones al mes): `GET /api/cron` con `Authorization: Bearer CRON_SECRET`. Usa el cliente de servicio (`SUPABASE_SERVICE_ROLE_KEY`, filtra por `user_id`). Solo hace los avisos (`runNotifications`). Garmin **no** se sincroniza aquí: el usuario no lo quiere; sigue con `<AutoSync />` al abrir Entrenos. Las Cron Jobs antiguas de Vercel no sirven: en Hobby solo van una vez al día.
+- **Avisos (Web Push)**: `public/sw.js` los muestra; `PushToggle` (página Avisos) pide permiso y guarda la suscripción. En el iPhone solo funcionan con la app instalada en la pantalla de inicio (iOS 16.4+), y el permiso se pide dentro del toque. Tareas a su hora (o la de su aviso; sin hora, a las 9:00), presupuestos al 80 % y al 100 % una vez por nómina (9–22 h), vacaciones sin planificar los lunes de noviembre y diciembre. Variables: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (opcional).
 - **Atajo «Apuntar gasto» (Siri)**: `POST /api/finanzas/gasto?token=…` con JSON `{ texto }` (lo dictado: "12,50 en gasolina", "ayer 8 € café") o `{ cantidad, concepto, categoria?, metodo?, fecha? }`; responde `{ ok, mensaje }`. `src/lib/expense-text.ts` saca importe, concepto y "ayer", y adivina la categoría por palabras clave. Inserta con la función `shortcut_add_expense` (`security definer`, migración 0013), que usa la **misma clave** que el Atajo de la compra (`shortcut_tokens`); si no le llega categoría, usa la del último gasto con el mismo concepto, luego la adivinada, luego "Otros". Las instrucciones están en Finanzas → Movimientos. Sin Apple Pay (el usuario no lo quiere).
 - **Atajo del iPhone (Recordatorios)**: "Hacer la compra" se lleva a Recordatorios con un Atajo de iOS que lee `GET /api/compras/lista?token=…` (JSON `{ titulo, lista, productos, fecha }`). La ruta no usa sesión (está en `PUBLIC_PATHS` del middleware): llama con la clave anónima a la función `shortcut_super_list(token)` (`security definer`, migración 0011). La clave se crea o se cambia en Compras → Súper (`regenerateShortcutToken`).
 - **Garmin** (API NO oficial, `src/lib/garmin/`):
@@ -94,7 +100,7 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
   - `sync.ts` importa actividades nuevas (la primera vez, 180 días) con upsert por `(user_id, garmin_activity_id)`. Las vueltas se piden de forma diferida en el detalle (`ensureLaps`). Garmin da el peso de las series en gramos.
   - La sincronización automática la lanza `<AutoSync />` al abrir Entrenos si la última fue hace más de 1 h.
   - Garmin puede bloquear el login desde Vercel (403/429). Para eso está el plan B con `npm run garmin:login`.
-- **Variables de entorno**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_TZ`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GARMIN_TOKEN_KEY` (ver `.env.example`). Las `NEXT_PUBLIC_*` se incrustan al compilar: si cambian, **hay que redesplegar**.
+- **Variables de entorno**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_TZ`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GARMIN_TOKEN_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY` (ver `.env.example`). Las `NEXT_PUBLIC_*` se incrustan al compilar: si cambian, **hay que redesplegar**.
 
 ## Verificar cambios
 1. `npm run build` (con variables de prueba si no hay `.env.local`).
@@ -107,6 +113,4 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - Haz commit o push solo cuando te lo pida.
 
 ## Ideas pendientes / mejoras propuestas
-- Presupuestos por categoría con aviso al pasarse.
 - Exportar movimientos o entrenos a CSV.
-- Sincronización con Garmin programada con Vercel Cron (necesitaría `SUPABASE_SERVICE_ROLE_KEY`).

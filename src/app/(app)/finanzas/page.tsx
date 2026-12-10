@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Landmark, Mic, LineChart, PiggyBank, Receipt, Repeat, Scale, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Gauge, Landmark, Mic, LineChart, PiggyBank, Receipt, Repeat, Scale, Wallet } from "lucide-react";
 import { dbError } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, addMonths, eur, fmtDate, isYearMonth, monthLabel, todayISO } from "@/lib/format";
 import { currentPeriodYm, loadPaydays, period, periodDays, periodLabel } from "@/lib/periods";
 import {
-  EXPENSE_CATEGORIES, INCOME_CATEGORIES, INVESTMENT_CATEGORIES, KIND_LIST, KINDS, SAVINGS_CATEGORIES, isKind, type Transaction,
+  EXPENSE_CATEGORIES, INCOME_CATEGORIES, INVESTMENT_CATEGORIES, KIND_LIST, KINDS, SAVINGS_CATEGORIES, isKind, type Budget, type Transaction,
 } from "@/lib/types";
-import { regenerateShortcutToken, saveBalances, saveRecurring, saveTransaction } from "@/lib/actions";
+import { regenerateShortcutToken, saveBalances, saveBudget, saveRecurring, saveTransaction } from "@/lib/actions";
 import { loadBalances } from "@/lib/balances";
 import { ensureRecurring } from "@/lib/recurring";
 import { CardTitle, DbError, Empty, Field, Kpi, PageHeader, Tabs } from "@/components/ui";
@@ -17,7 +17,7 @@ import SubmitButton from "@/components/SubmitButton";
 import DeleteButton from "@/components/DeleteButton";
 import { SectionTabs, Sheet } from "@/components/mobile";
 
-type SP = Promise<{ month?: string; cat?: string; tipo?: string; edit?: string; fijo?: string; saldos?: string; vista?: string; nuevo?: string }>;
+type SP = Promise<{ month?: string; cat?: string; tipo?: string; edit?: string; fijo?: string; saldos?: string; vista?: string; nuevo?: string; presupuesto?: string }>;
 
 /** Apartados de Finanzas en el móvil (en el ordenador se ve todo junto). */
 const VISTAS = [
@@ -57,13 +57,15 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
   const months = Array.from({ length: 6 }, (_, i) => addMonths(ym, i - 5));
   const periods = months.map((m) => period(m, paydays, today));
 
-  const [mainRes, histRes, bal, tokenRes] = await Promise.all([
+  const [mainRes, histRes, bal, tokenRes, budgetRes] = await Promise.all([
     supabase.from("transactions").select("*").gte("date", cur.start).lt("date", cur.end)
       .order("date", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("transactions").select("kind,amount,date").gte("date", periods[0].start).lt("date", cur.end),
     loadBalances(supabase),
     supabase.from("shortcut_tokens").select("token").maybeSingle(),
+    supabase.from("budgets").select("id,category,amount").order("category"),
   ]);
+  const budgets = ((budgetRes.data ?? []) as Budget[]).map((b) => ({ ...b, amount: Number(b.amount) }));
   // Dirección privada para el Atajo de Siri que apunta gastos (misma clave que el de la compra).
   const token = (tokenRes.data as { token: string } | null)?.token;
   const h = await headers();
@@ -102,7 +104,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
   const catParam = sp.cat ? `&cat=${encodeURIComponent(sp.cat)}` : "";
   const back = `${base}${tipo ? `&tipo=${tipo}` : ""}${catParam}`;
   // Apartado abierto en el móvil: el de lo que se está editando, o el de ?vista=.
-  const vista = sp.fijo ? "fijos" : sp.saldos === "1" ? "saldos" : sp.edit ? "movimientos"
+  const vista = sp.fijo ? "fijos" : sp.saldos === "1" ? "saldos" : sp.edit ? "movimientos" : sp.presupuesto ? "resumen"
     : VISTAS.some((v) => v.id === sp.vista) ? sp.vista! : "resumen";
   const inVista = (v: string, path = back) => `${path}&vista=${v}`;
   const isCurrent = cur.start <= today && today < cur.end;
@@ -110,7 +112,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
 
   return (
     <div>
-      <DbError message={dbError(payRes, recRes, mainRes, histRes, editRes, bal.res, bal.movRes ?? {})} />
+      <DbError message={dbError(payRes, recRes, mainRes, histRes, editRes, bal.res, bal.movRes ?? {}, budgetRes)} />
       <PageHeader title="Gastos e ingresos">
         <Link href={`/finanzas?month=${addMonths(ym, -1)}`} className="btn" aria-label="Nómina anterior"><ChevronLeft className="h-4 w-4" /></Link>
         <span className="min-w-36 rounded-xl border border-gray-200 bg-surface px-3 py-1.5 text-center leading-tight" title="Periodo de nómina a nómina">
@@ -135,6 +137,14 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
         <Kpi label="Invertido" accent="violet" icon={<LineChart className="h-4 w-4" />} value={<span className="text-violet-600">{eur(invested)}</span>}
           extra={income > 0 ? `${Math.round((invested / income) * 100)}% ingresos` : undefined} />
       </div>
+
+      <Budgets
+        budgets={budgets}
+        spent={byCat}
+        editingId={sp.presupuesto}
+        back={inVista("resumen")}
+        daysLeft={isCurrent ? periodDays({ start: today, end: cur.end, ym }) : null}
+      />
 
       <section id="saldos" data-panel="saldos" className="card">
         <CardTitle title="Saldos" accent="emerald">
@@ -532,6 +542,76 @@ function SiriCard({ url, back }: { url: string | null; back: string }) {
           <SubmitButton className="btn btn-sm">Crear dirección para el Atajo</SubmitButton>
         </form>
       )}
+    </section>
+  );
+}
+
+/** Presupuestos por categoría: barra de lo gastado en este periodo de nómina y formulario para crearlos. */
+function Budgets({ budgets, spent, editingId, back, daysLeft }: {
+  budgets: Budget[]; spent: Map<string, number>; editingId?: string; back: string; daysLeft: number | null;
+}) {
+  const editing = budgets.find((b) => b.id === editingId) ?? null;
+  const rows = budgets
+    .map((b) => ({ ...b, spent: spent.get(b.category) ?? 0 }))
+    .map((b) => ({ ...b, pct: b.spent / b.amount }))
+    .sort((a, b) => b.pct - a.pct);
+  return (
+    <section id="presupuestos" data-panel="resumen" className="card">
+      <CardTitle title="Presupuestos">
+        {daysLeft !== null && rows.length > 0 && <span className="text-xs text-gray-500">quedan {daysLeft} {daysLeft === 1 ? "día" : "días"} de nómina</span>}
+      </CardTitle>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="flex flex-col gap-3 lg:col-span-7">
+          {rows.length === 0 ? (
+            <Empty>Ponle un límite a una categoría (por ejemplo, Restaurantes 150 €) y verás cuánto llevas y te avisaré al acercarte.</Empty>
+          ) : rows.map((b) => {
+            const bar = b.pct >= 1 ? "bg-red-500" : b.pct >= 0.8 ? "bg-amber-500" : "bg-gray-900";
+            const left = b.amount - b.spent;
+            return (
+              <Link key={b.id} href={`${back}&presupuesto=${b.id}#presupuestos`} scroll={false} className="group block rounded-xl p-1 -m-1 hover:bg-surface">
+                <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+                  <span className="truncate font-medium text-gray-900">{b.category}</span>
+                  <span className="shrink-0 font-mono text-xs text-gray-500">
+                    <span className={b.pct >= 1 ? "font-semibold text-red-600" : "text-gray-900"}>{eur(b.spent)}</span> de {eur(b.amount)}
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-gray-100">
+                  <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.min(100, Math.round(b.pct * 100))}%` }} />
+                </div>
+                <p className={`mt-1 text-[11px] ${b.pct >= 1 ? "text-red-600" : b.pct >= 0.8 ? "text-amber-700" : "text-gray-500"}`}>
+                  {left >= 0 ? `Quedan ${eur(left)} · ${Math.round(b.pct * 100)} %` : `Te has pasado ${eur(-left)}`}
+                </p>
+              </Link>
+            );
+          })}
+        </div>
+        <Sheet key={editing?.id ?? "nuevo-presupuesto"} trigger="Añadir presupuesto" title={editing ? "Editar presupuesto" : "Nuevo presupuesto"}
+          defaultOpen={!!editing} closeHref={editing ? back : undefined}>
+          <form action={saveBudget} className="flex flex-col gap-3 lg:col-span-5">
+            <h3 className="text-sm font-semibold text-gray-900 max-md:hidden">{editing ? `Editar presupuesto · ${editing.category}` : "Añadir presupuesto"}</h3>
+            {editing && <input type="hidden" name="id" value={editing.id} />}
+            <input type="hidden" name="back" value={`${back}#presupuestos`} />
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Categoría *">
+                <input className="input" name="category" list="categorias" required defaultValue={editing?.category ?? ""} placeholder="Restaurantes…" />
+              </Field>
+              <Field label="Límite por nómina (€) *">
+                <input className="input font-mono" name="amount" type="text" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" required defaultValue={editing?.amount ?? ""} placeholder="150" />
+              </Field>
+            </div>
+            <p className="text-xs text-gray-500">Te aviso en el móvil al llegar al 80 % y al pasarte (si tienes los avisos activados).</p>
+            <div className="flex gap-2">
+              <SubmitButton className="btn w-full border-gray-900 bg-gray-900 text-white hover:bg-gray-800">{editing ? "Guardar cambios" : "Añadir presupuesto"}</SubmitButton>
+              {editing && <Link href={back} className="btn max-md:hidden">Cancelar</Link>}
+            </div>
+          </form>
+          {editing && (
+            <div className="mt-3 flex justify-center">
+              <DeleteButton table="budgets" id={editing.id} back={back} />
+            </div>
+          )}
+        </Sheet>
+      </div>
     </section>
   );
 }
