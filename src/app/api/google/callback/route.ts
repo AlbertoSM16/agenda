@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   const { origin, searchParams } = request.nextUrl;
   const fail = (reason: string, err?: unknown) => {
     if (err) console.error(`Google OAuth (${reason}):`, err);
-    const res = NextResponse.redirect(`${origin}/calendario?gcal=${reason}`);
+    const res = NextResponse.redirect(`${origin}/tareas?gcal=${reason}`);
     res.cookies.delete({ name: "g_oauth_state", path: "/api/google" });
     return res;
   };
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
   });
   if (error) return fail("db", error);
 
-  const res = NextResponse.redirect(`${origin}/calendario?gcal=conectado`);
+  const res = NextResponse.redirect(`${origin}/tareas?gcal=conectado`);
   res.cookies.delete({ name: "g_oauth_state", path: "/api/google" });
   return res;
 }

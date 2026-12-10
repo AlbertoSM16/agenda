@@ -34,7 +34,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: SP 
     />
   );
   const notice = sp.gcal === "error_sync" && (
-    <p className="notice-error mb-4">Se guardó, pero falló la sincronización con Google Calendar. Prueba a reconectar la cuenta en Agenda.</p>
+    <p className="notice-error mb-4">Se guardó, pero falló la sincronización con Google Calendar. Prueba a reconectar la cuenta en Tareas.</p>
   );
 
   if (lista === "super") {

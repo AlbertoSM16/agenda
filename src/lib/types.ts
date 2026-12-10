@@ -1,19 +1,4 @@
-export type EventType = "reunion" | "evento" | "cita" | "otro";
 export type Priority = "baja" | "media" | "alta";
-
-export interface AgendaEvent {
-  id: string;
-  title: string;
-  type: EventType;
-  starts_at: string;
-  ends_at: string | null;
-  location: string | null;
-  attendees: string | null;
-  description: string | null;
-  notes: string | null;
-  google_event_id: string | null;
-  reminder_minutes: number | null;
-}
 
 export const REMINDER_OPTIONS: { value: string; label: string }[] = [
   { value: "", label: "Predeterminado de Google" },
@@ -44,14 +29,6 @@ export interface Task {
   google_event_id: string | null;
   /** "compra" = recordatorio de hacer la compra (lleva la lista del súper). */
   kind: "tarea" | "compra";
-}
-
-export interface Note {
-  id: string;
-  title: string;
-  content: string | null;
-  tags: string[];
-  updated_at: string;
 }
 
 export interface Transaction {
@@ -93,13 +70,6 @@ export interface ShoppingItem {
   list: "deseos" | "super";
 }
 
-export const EVENT_TYPES: Record<EventType, { label: string; color: string }> = {
-  reunion: { label: "Reunión", color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-  evento: { label: "Evento", color: "bg-violet-50 text-violet-700 border-violet-200" },
-  cita: { label: "Cita", color: "bg-sky-50 text-sky-700 border-sky-200" },
-  otro: { label: "Otro", color: "bg-gray-100 text-gray-700 border-gray-200" },
-};
-
 export const PRIORITIES: Record<Priority, { label: string; color: string; order: number }> = {
   alta: { label: "Alta", color: "bg-red-50 text-red-700 border-red-200", order: 0 },
   media: { label: "Media", color: "bg-indigo-50 text-indigo-700 border-indigo-200", order: 1 },
@@ -133,6 +103,30 @@ export const KINDS = {
   ahorro: { label: "Ahorro", plural: "Ahorro", sign: "→", color: "text-sky-600" },
   inversion: { label: "Inversión", plural: "Inversión", sign: "↗", color: "text-violet-600" },
 } as const;
+
+// ---------- Vacaciones ----------
+
+export type VacationKind = "vacaciones" | "asuntos" | "festivo" | "otro";
+
+/** Periodo de días libres, de start_date a end_date (ambos incluidos, "YYYY-MM-DD"). */
+export interface Vacation {
+  id: string;
+  title: string;
+  kind: VacationKind;
+  start_date: string;
+  end_date: string;
+  notes: string | null;
+}
+
+/** `cell` pinta el día en el calendario; `badge` es la insignia de la lista. `order` decide qué se ve si dos periodos coinciden. */
+export const VACATION_KINDS: Record<VacationKind, { label: string; badge: string; cell: string; dot: string; order: number }> = {
+  festivo: { label: "Festivo", badge: "bg-rose-50 text-rose-700 border-rose-200", cell: "bg-rose-100 text-rose-800", dot: "bg-rose-400", order: 0 },
+  vacaciones: { label: "Vacaciones", badge: "bg-teal-50 text-teal-700 border-teal-200", cell: "bg-teal-100 text-teal-800", dot: "bg-teal-500", order: 1 },
+  asuntos: { label: "Asuntos propios", badge: "bg-indigo-50 text-indigo-700 border-indigo-200", cell: "bg-indigo-100 text-indigo-800", dot: "bg-indigo-400", order: 2 },
+  otro: { label: "Otro", badge: "bg-amber-50 text-amber-700 border-amber-200", cell: "bg-amber-100 text-amber-800", dot: "bg-amber-400", order: 3 },
+};
+
+export const isVacationKind = (s: string | null | undefined): s is VacationKind => !!s && s in VACATION_KINDS;
 
 // ---------- Entrenamientos ----------
 

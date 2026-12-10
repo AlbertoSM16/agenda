@@ -2,11 +2,10 @@
 
 Agenda personal web para volcar todo en un solo sitio:
 
-- **Hoy**: resumen del día (eventos de hoy y de la semana, tareas urgentes, balance del mes, total de la lista de compras).
-- **Calendario**: reuniones, eventos y citas en vista mensual, con lugar, asistentes y **notas/acta** de cada reunión.
+- **Resumen**: tareas de hoy y de la semana, balance del mes, entrenos, lista de compras y próximas vacaciones.
 - **Tareas**: prioridad, fecha límite, estado, filtros (pendientes / hechas / todas).
-- **Notas**: tu base de conocimiento, con etiquetas y búsqueda de texto completo en español.
 - **Finanzas**: gastos e ingresos diarios, balance mensual, gasto medio diario y desglose por categoría.
+- **Vacaciones**: calendario del año donde marcas vacaciones, festivos y asuntos propios. Cuenta los días laborables gastados y los que te quedan del cupo anual.
 - **Compras**: lista de cosas que quieres comprar con precio estimado y prioridad. Al marcar algo como comprado puede registrarse solo como gasto.
 
 Stack: Next.js 15 (App Router, Server Actions) + Tailwind CSS, con Supabase (Postgres + Auth). Se despliega en Vercel.
@@ -41,7 +40,7 @@ npm run dev                  # http://localhost:3000
 
 ## 4. Conectar Google Calendar (avisos en el móvil)
 
-Los eventos del calendario pueden copiarse automáticamente en tu Google Calendar. Al crear, editar o borrar un evento en la agenda, el cambio también se hace en Google, con el aviso que elijas en el campo **Aviso**. Así Google te avisará en el móvil.
+Las tareas con fecha y hora pueden copiarse automáticamente en tu Google Calendar como un evento de 15 minutos, con el aviso que elijas en el campo **Aviso**. Así Google te avisará en el móvil. Al marcar la tarea como hecha o borrarla, se quita de Google.
 
 1. Ejecuta `supabase/migrations/0002_google_calendar.sql` en el SQL Editor de Supabase.
 2. En [console.cloud.google.com](https://console.cloud.google.com) crea un proyecto (o usa uno que ya tengas).
@@ -54,10 +53,10 @@ Los eventos del calendario pueden copiarse automáticamente en tu Google Calenda
    - `http://localhost:3000/api/google/callback`
    - `https://TU-APP.vercel.app/api/google/callback` (y tu dominio propio si tienes uno)
 6. Copia el *ID de cliente* y el *Secreto* a `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, en `.env.local` y en las variables de entorno de Vercel. Después vuelve a desplegar.
-7. En la app, ve a **Calendario → Conectar Google Calendar** y acepta los permisos. Con **Sincronizar eventos futuros** subes a Google los eventos que ya tenías.
+7. En la app, ve a **Tareas → Conectar Google Calendar** y acepta los permisos. Con **Sincronizar tareas** subes a Google las tareas pendientes con fecha y hora que ya tenías.
 
 Notas:
-- La sincronización va de la agenda a Google. Los cambios que hagas directamente en Google no vuelven a la agenda. Si borras un evento en Google y luego lo editas en la agenda, se vuelve a crear.
+- La sincronización va de la agenda a Google. Los cambios que hagas directamente en Google no vuelven a la agenda. Si borras un aviso en Google y luego editas la tarea en la agenda, se vuelve a crear.
 - El aviso "Predeterminado de Google" usa los avisos por defecto de tu calendario. Puedes elegir "Sin aviso" o desde "a la hora del evento" hasta "1 semana antes".
 
 ### Recordatorios del iPhone
@@ -105,10 +104,10 @@ supabase/migrations/               esquema de la base de datos y políticas RLS
 src/middleware.ts                   sesión y redirección a /login
 src/lib/actions.ts                  Server Actions (crear, editar, borrar…)
 src/lib/supabase/server.ts          cliente Supabase en el servidor
-src/lib/google.ts                   API de Google Calendar (OAuth, crear/editar/borrar eventos)
+src/lib/google.ts                   API de Google Calendar (OAuth y avisos de las tareas)
 src/app/api/google/…                conexión OAuth con Google
 src/lib/garmin/                     cliente de Garmin (login, cifrado de tokens, sincronización)
 scripts/garmin-login.ts             plan B: login de Garmin desde tu ordenador
-src/app/(app)/…                     páginas: inicio, calendario, tareas, notas, finanzas, compras
+src/app/(app)/…                     páginas: resumen, tareas, finanzas, compras, vacaciones, entrenos
 src/components/                     componentes compartidos
 ```

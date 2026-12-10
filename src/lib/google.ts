@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TZ, addMinutesLocal } from "./format";
-import type { AgendaEvent, Task } from "./types";
+import type { Task } from "./types";
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -91,26 +91,6 @@ export async function googleSession(supabase: SupabaseClient) {
 
 type Session = NonNullable<Awaited<ReturnType<typeof googleSession>>>;
 
-function toGoogleEvent(e: AgendaEvent) {
-  const start = e.starts_at.replace(" ", "T").slice(0, 19).padEnd(19, ":00").slice(0, 19);
-  const end = e.ends_at && e.ends_at > e.starts_at ? e.ends_at.replace(" ", "T").slice(0, 19) : addMinutesLocal(start, 60);
-  const description = [
-    e.description,
-    e.attendees && `Asistentes: ${e.attendees}`,
-    e.notes && `Notas:\n${e.notes}`,
-  ].filter(Boolean).join("\n\n");
-
-  return {
-    summary: e.title,
-    location: e.location ?? undefined,
-    description: description || undefined,
-    start: { dateTime: start, timeZone: TZ },
-    end: { dateTime: end, timeZone: TZ },
-    reminders: googleReminders(e.reminder_minutes),
-    extendedProperties: { private: { agendaId: e.id } },
-  };
-}
-
 function googleReminders(r: number | null | undefined) {
   return r === null || r === undefined
     ? { useDefault: true }
@@ -149,11 +129,6 @@ async function upsertRaw(g: Session, googleEventId: string | null, event: object
   }
   const created = await api<{ id: string }>(g.accessToken, `/calendars/${cal}/events`, { method: "POST", body });
   return created!.id;
-}
-
-/** Crea o actualiza el evento en Google. Devuelve el id del evento en Google. */
-export function upsertGoogleEvent(g: Session, e: AgendaEvent): Promise<string> {
-  return upsertRaw(g, e.google_event_id, toGoogleEvent(e));
 }
 
 /** Crea o actualiza en Google el evento-recordatorio de una tarea (debe tener fecha y hora). */
