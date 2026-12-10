@@ -6,10 +6,10 @@ export function PageHeader({ title, subtitle, eyebrow, children }: {
   title: string; subtitle?: React.ReactNode; eyebrow?: string; children?: React.ReactNode;
 }) {
   return (
-    <header className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <header className="mb-5 flex flex-col justify-between gap-3 sm:mb-8 sm:flex-row sm:items-end sm:gap-4">
       <div className="min-w-0">
         {eyebrow && <p className="mb-1 text-xs font-medium uppercase tracking-wider text-gray-500">{eyebrow}</p>}
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{title}</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">{title}</h1>
         {subtitle && <p className="mt-1 text-xs text-gray-500">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
@@ -72,18 +72,18 @@ export function Kpi({
   const a = ACCENTS[accent];
   const body = (
     <>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-sm text-gray-500">{label}</span>
+      <div className="mb-1 flex items-center justify-between gap-2 sm:mb-2">
+        <span className="truncate text-xs text-gray-500 sm:text-sm">{label}</span>
         {a.dot ? <span className={`h-2 w-2 shrink-0 rounded-full ${a.dot}`} /> : icon && <span className="shrink-0 text-gray-400 [&>svg]:h-4 [&>svg]:w-4">{icon}</span>}
       </div>
       <div className="flex flex-wrap items-baseline gap-2">
-        <span className="font-mono text-2xl font-semibold tracking-tight text-gray-900 sm:text-[1.7rem]">{value}</span>
+        <span className="font-mono text-lg font-semibold tracking-tight text-gray-900 sm:text-[1.7rem]">{value}</span>
         {extra && <span className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] ${a.pill}`}>{extra}</span>}
       </div>
-      {hint && <p className="mt-2 truncate text-xs text-gray-500">{hint}</p>}
+      {hint && <p className="mt-1 truncate text-[11px] text-gray-500 sm:mt-2 sm:text-xs">{hint}</p>}
     </>
   );
-  const cls = "block rounded-2xl border border-gray-200 bg-surface p-5 transition-colors";
+  const cls = "block rounded-2xl border border-gray-200 bg-surface p-3.5 transition-colors sm:p-5";
   return href ? <Link href={href} className={`${cls} hover:border-gray-300`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 

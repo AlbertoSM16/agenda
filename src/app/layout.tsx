@@ -7,9 +7,13 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 export const metadata: Metadata = {
   title: "Mi Agenda",
   description: "Agenda personal: tareas, finanzas, compras, vacaciones y entrenos",
+  // En el iPhone, "Añadir a pantalla de inicio" la abre a pantalla completa, sin las barras de Safari.
+  appleWebApp: { capable: true, title: "Agenda", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
+// viewportFit "cover" hace que env(safe-area-inset-*) funcione (muesca y barra de inicio del iPhone).
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

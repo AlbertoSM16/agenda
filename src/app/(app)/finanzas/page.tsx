@@ -14,8 +14,17 @@ import { CardTitle, DbError, Empty, Field, Kpi, PageHeader, Tabs } from "@/compo
 import Donut from "@/components/Donut";
 import SubmitButton from "@/components/SubmitButton";
 import DeleteButton from "@/components/DeleteButton";
+import { SectionTabs, Sheet } from "@/components/mobile";
 
-type SP = Promise<{ month?: string; cat?: string; tipo?: string; edit?: string; fijo?: string; saldos?: string }>;
+type SP = Promise<{ month?: string; cat?: string; tipo?: string; edit?: string; fijo?: string; saldos?: string; vista?: string }>;
+
+/** Apartados de Finanzas en el móvil (en el ordenador se ve todo junto). */
+const VISTAS = [
+  { id: "resumen", label: "Resumen" },
+  { id: "movimientos", label: "Movimientos" },
+  { id: "fijos", label: "Fijos" },
+  { id: "saldos", label: "Saldos" },
+];
 
 const KIND_STYLE = {
   gasto: "peer-checked:border-red-200 peer-checked:bg-red-50 peer-checked:text-red-700",
@@ -85,11 +94,15 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
   const base = `/finanzas?month=${ym}`;
   const catParam = sp.cat ? `&cat=${encodeURIComponent(sp.cat)}` : "";
   const back = `${base}${tipo ? `&tipo=${tipo}` : ""}${catParam}`;
+  // Apartado abierto en el móvil: el de lo que se está editando, o el de ?vista=.
+  const vista = sp.fijo ? "fijos" : sp.saldos === "1" ? "saldos" : sp.edit ? "movimientos"
+    : VISTAS.some((v) => v.id === sp.vista) ? sp.vista! : "resumen";
+  const inVista = (v: string, path = back) => `${path}&vista=${v}`;
   const isCurrent = cur.start <= today && today < cur.end;
   const daysElapsed = isCurrent ? periodDays({ ...cur, end: addDays(today, 1) }) : periodDays(cur);
 
   return (
-    <div className="space-y-6">
+    <div>
       <DbError message={dbError(payRes, recRes, mainRes, histRes, editRes, bal.res, bal.movRes ?? {})} />
       <PageHeader title="Gastos e ingresos">
         <Link href={`/finanzas?month=${addMonths(ym, -1)}`} className="btn" aria-label="Nómina anterior"><ChevronLeft className="h-4 w-4" /></Link>
@@ -100,8 +113,9 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
         <Link href={`/finanzas?month=${addMonths(ym, 1)}`} className="btn" aria-label="Nómina siguiente"><ChevronRight className="h-4 w-4" /></Link>
       </PageHeader>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="sm:col-span-2 lg:col-span-1 [&>*]:h-full">
+      <SectionTabs id="finanzas" tabs={VISTAS} initial={vista}>
+      <div data-panel="resumen" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+        <div className="col-span-2 lg:col-span-1 [&>*]:h-full">
           <Kpi label="Disponible" icon={<Wallet />} value={<span className={available >= 0 ? "" : "text-red-600"}>{eur(available)}</span>}
             hint="Neto del periodo" />
         </div>
@@ -115,7 +129,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
           extra={income > 0 ? `${Math.round((invested / income) * 100)}% ingresos` : undefined} />
       </div>
 
-      <section id="saldos" className="card">
+      <section id="saldos" data-panel="saldos" className="card">
         <CardTitle title="Saldos" accent="emerald">
           {bal.base && <span className="text-xs text-gray-500">cuadrado el <span className="font-mono">{fmtDate(bal.base.as_of, { day: "numeric", month: "short", year: "numeric" })}</span></span>}
         </CardTitle>
@@ -130,8 +144,10 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
           <p className="notice-ok">Fija tus saldos de partida (lo que tienes hoy en el banco, ahorrado e invertido) y la app los irá actualizando con cada movimiento.</p>
         )}
         {sp.saldos === "1" || !bal.base ? (
-          <form action={saveBalances} className="card-inner mt-4 flex flex-col gap-3 rounded-xl border border-gray-200 p-4">
-            <input type="hidden" name="back" value={`${back}#saldos`} />
+          <Sheet title="Cuadrar saldos" defaultOpen={sp.saldos === "1"} closeHref={inVista("saldos")}
+            trigger={!bal.base && sp.saldos !== "1" ? "Fijar saldos de partida" : undefined}>
+          <form action={saveBalances} className="card-inner mt-4 flex flex-col gap-3 rounded-xl border border-gray-200 p-4 max-md:mt-0 max-md:border-0 max-md:bg-transparent max-md:p-0">
+            <input type="hidden" name="back" value={`${inVista("saldos")}#saldos`} />
             <p className="text-xs text-gray-500">
               Pon lo que había <strong className="text-gray-700">al empezar el día</strong> que elijas. Se suman los movimientos de ese día en adelante;
               los anteriores siguen en el historial pero no cambian los saldos. Puedes volver a cuadrar cuando quieras.
@@ -152,26 +168,29 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
             </div>
             <div className="flex gap-2">
               <SubmitButton className="btn border-gray-900 bg-gray-900 text-white hover:bg-gray-800">Guardar saldos</SubmitButton>
-              {bal.base && <Link href={`${back}#saldos`} className="btn">Cancelar</Link>}
+              {bal.base && <Link href={`${inVista("saldos")}#saldos`} className="btn max-md:hidden">Cancelar</Link>}
             </div>
           </form>
+          </Sheet>
         ) : (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-3">
             <p className="text-xs text-gray-400">
               Partida: cuenta {eur(bal.base.cash)} · ahorro {eur(bal.base.savings)} · inversión {eur(bal.base.investment)}
             </p>
-            <Link href={`${back}&saldos=1#saldos`} className="btn btn-sm"><Scale className="h-3.5 w-3.5" /> Cuadrar saldos</Link>
+            <Link href={`${back}&saldos=1#saldos`} scroll={false} className="btn btn-sm"><Scale className="h-3.5 w-3.5" /> Cuadrar saldos</Link>
           </div>
         )}
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <form id="nuevo" action={saveTransaction} className="group card h-fit flex flex-col gap-4 lg:col-span-5" key={editing?.id ?? "new"}>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
+      <div className="grid grid-cols-1 gap-6 max-md:contents lg:grid-cols-12">
+        <Sheet key={editing?.id ?? "new"} trigger="fab" title={editing ? "Editar movimiento" : "Nuevo movimiento"}
+          defaultOpen={!!editing} closeHref={editing ? inVista("movimientos") : undefined}>
+        <form id="nuevo" action={saveTransaction} className="group card h-fit flex flex-col gap-4 lg:col-span-5 max-md:border-0 max-md:p-0 max-md:shadow-none">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900 max-md:hidden">
             <Receipt className="h-4 w-4 text-gray-400" /> {editing ? "Editar movimiento" : "Registrar movimiento"}
           </h2>
           {editing && <input type="hidden" name="id" value={editing.id} />}
-          <input type="hidden" name="back" value={back} />
+          <input type="hidden" name="back" value={editing ? inVista("movimientos") : inVista(vista)} />
           <div className="grid grid-cols-2 gap-1 rounded-xl border border-gray-200 bg-white p-1 sm:grid-cols-4">
             {KIND_LIST.map((k) => (
               <label key={k} className="cursor-pointer">
@@ -223,23 +242,29 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
             <SubmitButton className="btn w-full border-gray-900 bg-gray-900 text-white hover:bg-gray-800">
               {editing ? "Guardar cambios" : "Guardar en el cuaderno"}
             </SubmitButton>
-            {editing && <Link href={back} className="btn">Cancelar</Link>}
+            {editing && <Link href={back} className="btn max-md:hidden">Cancelar</Link>}
           </div>
         </form>
+        {editing && (
+          <div className="mt-3 flex justify-center md:hidden">
+            <DeleteButton table="transactions" id={editing.id} back={inVista("movimientos")} />
+          </div>
+        )}
+        </Sheet>
 
-        <section className="card lg:col-span-7">
+        <section data-panel="resumen" className="card lg:col-span-7">
           <CardTitle title="Gastos por categoría" accent="emerald">
             {sp.cat && <Link href={base} className="btn btn-sm">Quitar filtro</Link>}
           </CardTitle>
           {cats.length === 0 ? (
             <Empty>Sin gastos en este periodo</Empty>
           ) : (
-            <Donut items={cats} centerLabel="Gastado" selected={sp.cat} hrefFor={(c) => `${base}&cat=${encodeURIComponent(c)}`} />
+            <Donut items={cats} centerLabel="Gastado" selected={sp.cat} hrefFor={(c) => `${base}&cat=${encodeURIComponent(c)}&vista=movimientos`} />
           )}
         </section>
       </div>
 
-      <section id="fijos" className="card">
+      <section id="fijos" data-panel="fijos" className="card">
         <CardTitle title="Movimientos fijos mensuales" accent="emerald">
           {fixedTotal > 0 && <span className="font-mono text-xs text-red-600">−{eur(fixedTotal)}/mes</span>}
         </CardTitle>
@@ -251,15 +276,18 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
             ) : (
               fixed.sort((a, b) => a.day_of_month - b.day_of_month || b.amount - a.amount).map((r) => (
                 <div key={r.id} className="card-inner flex items-center gap-3 rounded-xl border border-gray-200 p-3">
-                  <Repeat className="h-4 w-4 shrink-0 text-emerald-600" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-gray-900">{r.description}</p>
-                    <p className="text-xs text-gray-400">
-                      Día {r.day_of_month} · {r.category}{r.payment_method ? ` · ${r.payment_method}` : ""} · desde {monthLabel(r.start_month.slice(0, 7)).toLowerCase()}
-                    </p>
-                  </div>
-                  <span className={`shrink-0 font-mono text-sm font-semibold ${KINDS[r.kind].color}`}>{KINDS[r.kind].sign}{eur(r.amount)}</span>
-                  <div className="flex shrink-0 gap-1">
+                  {/* En el móvil, tocar la fila abre la edición; en el ordenador están los botones. */}
+                  <Link href={inVista("fijos", `${back}&fijo=${r.id}`)} scroll={false} className="flex min-w-0 flex-1 items-center gap-3 md:pointer-events-none">
+                    <Repeat className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-gray-900">{r.description}</p>
+                      <p className="truncate text-xs text-gray-400">
+                        Día {r.day_of_month} · {r.category}{r.payment_method ? ` · ${r.payment_method}` : ""}<span className="max-md:hidden"> · desde {monthLabel(r.start_month.slice(0, 7)).toLowerCase()}</span>
+                      </p>
+                    </div>
+                    <span className={`shrink-0 font-mono text-sm font-semibold ${KINDS[r.kind].color}`}>{KINDS[r.kind].sign}{eur(r.amount)}</span>
+                  </Link>
+                  <div className="flex shrink-0 gap-1 max-md:hidden">
                     <Link href={`${back}&fijo=${r.id}#fijos`} className="btn btn-sm">Editar</Link>
                     <DeleteButton table="recurring_transactions" id={r.id} back={`${back}#fijos`} />
                   </div>
@@ -267,10 +295,13 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
               ))
             )}
           </div>
-          <form action={saveRecurring} className="flex flex-col gap-3 lg:col-span-5" key={editingFixed?.id ?? "nuevo-fijo"}>
-            <h3 className="text-sm font-semibold text-gray-900">{editingFixed ? "Editar movimiento fijo" : "Añadir movimiento fijo"}</h3>
+          <Sheet key={editingFixed?.id ?? "nuevo-fijo"} trigger="Añadir movimiento fijo"
+            title={editingFixed ? "Editar movimiento fijo" : "Nuevo movimiento fijo"}
+            defaultOpen={!!editingFixed} closeHref={editingFixed ? inVista("fijos") : undefined}>
+          <form action={saveRecurring} className="flex flex-col gap-3 lg:col-span-5">
+            <h3 className="text-sm font-semibold text-gray-900 max-md:hidden">{editingFixed ? "Editar movimiento fijo" : "Añadir movimiento fijo"}</h3>
             {editingFixed && <input type="hidden" name="id" value={editingFixed.id} />}
-            <input type="hidden" name="back" value={`${back}#fijos`} />
+            <input type="hidden" name="back" value={`${inVista("fijos")}#fijos`} />
             <div className="grid grid-cols-3 gap-1 rounded-xl border border-gray-200 bg-white p-1">
               {FIXED_KINDS.map((k) => (
                 <label key={k} className="cursor-pointer">
@@ -314,13 +345,19 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
               <SubmitButton className="btn w-full border-gray-900 bg-gray-900 text-white hover:bg-gray-800">
                 {editingFixed ? "Guardar cambios" : "Añadir fijo"}
               </SubmitButton>
-              {editingFixed && <Link href={`${back}#fijos`} className="btn">Cancelar</Link>}
+              {editingFixed && <Link href={`${back}#fijos`} className="btn max-md:hidden">Cancelar</Link>}
             </div>
           </form>
+          {editingFixed && (
+            <div className="mt-3 flex justify-center md:hidden">
+              <DeleteButton table="recurring_transactions" id={editingFixed.id} back={inVista("fijos")} />
+            </div>
+          )}
+          </Sheet>
         </div>
       </section>
 
-      <section className="card">
+      <section data-panel="resumen" className="card">
         <CardTitle title="Evolución de las últimas 6 nóminas" accent="emerald">
           <span className="flex flex-wrap gap-3 text-[11px] text-gray-500">
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-400" />Ingresos</span>
@@ -333,7 +370,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
           {months.map((m, i) => {
             const e = evo.get(m)!;
             return (
-              <Link key={m} href={`/finanzas?month=${m}`} title={periodLabel(periods[i])} className={`flex h-full flex-1 flex-col justify-end gap-1 rounded-lg p-1 ${m === ym ? "bg-surface" : "hover:bg-surface"}`}>
+              <Link key={m} href={`/finanzas?month=${m}`} scroll={false} title={periodLabel(periods[i])} className={`flex h-full flex-1 flex-col justify-end gap-1 rounded-lg p-1 ${m === ym ? "bg-surface" : "hover:bg-surface"}`}>
                 <div className="flex h-full items-end justify-center gap-0.5">
                   <div className="w-1/5 rounded-t bg-emerald-500" style={{ height: `${(e.ingreso / maxEvo) * 100}%` }} title={`Ingresos ${eur(e.ingreso)}`} />
                   <div className="w-1/5 rounded-t bg-red-400" style={{ height: `${(e.gasto / maxEvo) * 100}%` }} title={`Gastos ${eur(e.gasto)}`} />
@@ -349,23 +386,45 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
         </div>
       </section>
 
-      <section className="card">
+      <section data-panel="movimientos" className="card">
         <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-base font-semibold text-gray-900">Historial de movimientos{sp.cat ? ` · ${sp.cat}` : ""}</h2>
           <Tabs
             items={[
-              { href: `${base}${catParam}`, label: "Todos", active: !tipo },
-              { href: `${base}&tipo=gasto${catParam}`, label: "Gastos", active: tipo === "gasto" },
-              { href: `${base}&tipo=ingreso`, label: "Ingresos", active: tipo === "ingreso" },
-              { href: `${base}&tipo=ahorro`, label: "Ahorro", active: tipo === "ahorro" },
-              { href: `${base}&tipo=inversion`, label: "Inversión", active: tipo === "inversion" },
+              { href: `${base}${catParam}&vista=movimientos`, label: "Todos", active: !tipo },
+              { href: `${base}&tipo=gasto${catParam}&vista=movimientos`, label: "Gastos", active: tipo === "gasto" },
+              { href: `${base}&tipo=ingreso&vista=movimientos`, label: "Ingresos", active: tipo === "ingreso" },
+              { href: `${base}&tipo=ahorro&vista=movimientos`, label: "Ahorro", active: tipo === "ahorro" },
+              { href: `${base}&tipo=inversion&vista=movimientos`, label: "Inversión", active: tipo === "inversion" },
             ]}
           />
         </div>
         {list.length === 0 ? (
           <Empty>No hay movimientos</Empty>
         ) : (
-          <div className="-mx-2 overflow-x-auto">
+          <>
+          {/* Móvil: lista; tocar un movimiento lo abre para editarlo o borrarlo. */}
+          <ul className="-mx-1 divide-y divide-gray-100 md:hidden">
+            {list.map((t) => (
+              <li key={t.id}>
+                <Link href={inVista("movimientos", `${back}&edit=${t.id}`)} scroll={false} className="flex items-center gap-3 rounded-lg px-1 py-3 active:bg-surface">
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1.5 truncate text-sm font-medium text-gray-900">
+                      {t.recurring_id && <Repeat className="h-3 w-3 shrink-0 text-emerald-600" aria-label="Gasto fijo" />}
+                      {t.from_savings && <PiggyBank className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-label="Pagado con lo ahorrado" />}
+                      <span className="truncate">{t.description || t.category}</span>
+                    </p>
+                    <p className="truncate text-xs text-gray-500">
+                      <span className="font-mono">{fmtDate(t.date, { day: "numeric", month: "short" })}</span> · {t.category}
+                    </p>
+                  </div>
+                  <span className={`shrink-0 font-mono text-sm font-semibold ${KINDS[t.kind].color}`}>{KINDS[t.kind].sign}{eur(t.amount)}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-gray-300" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="-mx-2 overflow-x-auto max-md:hidden">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-gray-200 font-mono text-[11px] uppercase text-gray-500">
@@ -391,7 +450,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                       {t.payment_method && <p className="hidden text-xs text-gray-400 sm:block">{t.payment_method}</p>}
                     </td>
                     <td className="hidden px-2 py-3 sm:table-cell">
-                      <Link href={`${base}&cat=${encodeURIComponent(t.category)}`} className="rounded-md border border-gray-200 bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700 hover:text-gray-900">{t.category}</Link>
+                      <Link href={`${base}&cat=${encodeURIComponent(t.category)}&vista=movimientos`} className="rounded-md border border-gray-200 bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700 hover:text-gray-900">{t.category}</Link>
                     </td>
                     <td className={`hidden px-2 py-3 font-mono text-xs md:table-cell ${KINDS[t.kind].color}`}>{KINDS[t.kind].label}{t.from_savings && <span className="block text-[10px] text-sky-600">con ahorro</span>}</td>
                     <td className={`whitespace-nowrap px-2 py-3 text-right font-mono font-semibold ${KINDS[t.kind].color}`}>{KINDS[t.kind].sign}{eur(t.amount)}</td>
@@ -406,8 +465,10 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
+      </SectionTabs>
     </div>
   );
 }
