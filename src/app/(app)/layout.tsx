@@ -18,8 +18,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const date = fmtDate(today, { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-5xl px-4 pb-28 pt-6 sm:px-8 sm:pt-10 md:pb-16">
-      <header className="flex items-center justify-between gap-4 border-b border-gray-200 pb-6 sm:pb-8">
+    <div className="mx-auto min-h-screen w-full max-w-5xl px-4 pb-[calc(env(safe-area-inset-bottom)+7rem)] pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-8 sm:pt-10 md:pb-16">
+      <header className="flex items-center justify-between gap-4 border-b border-gray-200 pb-3 sm:pb-8">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gray-900 text-xs font-semibold tracking-tighter text-white">
             MA
@@ -38,7 +38,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </header>
 
-      <main className="fade-in pt-8 sm:pt-10">{children}</main>
+      <main className="fade-in pt-5 sm:pt-10">{children}</main>
 
       <BottomNav counts={counts} />
     </div>

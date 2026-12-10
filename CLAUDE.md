@@ -27,12 +27,13 @@ src/lib/actions.ts                Server Actions generales (tareas, Google Calen
 src/lib/actions-entrenos.ts       Server Actions de entrenos, plan semanal y Garmin
 src/lib/form.ts                   helpers str/num/back/required/withParam para leer FormData
 src/lib/format.ts                 fechas, zona horaria, euros, ritmos, duraciones
-src/lib/types.ts                  tipos + configuración visual (EVENT_TYPES, PRIORITIES, SPORTS, KINDS…)
+src/lib/types.ts                  tipos + configuración visual (PRIORITIES, SPORTS, KINDS, VACATION_KINDS…)
 src/lib/vacations.ts              cálculos de vacaciones (días laborables, cupo del año)
 src/lib/db.ts                     dbError(): convierte errores de Supabase en un aviso visible
 src/lib/google.ts                 Google Calendar (OAuth + avisos de las tareas)
 src/lib/garmin/                   cliente NO oficial de Garmin Connect (sso, api, sync, map, crypto)
 src/components/ui.tsx             PageHeader, Kpi, CardTitle, Tabs, Field, Empty, DbError, ACCENTS
+src/components/mobile.tsx         Sheet (hoja inferior + botón +) y SectionTabs (pestañas del móvil)
 supabase/migrations/000N_*.sql    esquema; se ejecutan A MANO en el SQL Editor de Supabase, en orden
 scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido del tsconfig
 ```
@@ -71,6 +72,17 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - Gráficos hechos a mano (SVG/CSS): `Donut.tsx` (escala de grises) y barras con `style={{ height: % }}`. Sin librerías de gráficos.
 - Nuevas páginas: `<PageHeader title subtitle>` + `<Kpi>` + `<CardTitle href>`. Prueba también a 390 px de ancho.
 
+## Móvil (se usa sobre todo desde el iPhone, instalada en la pantalla de inicio)
+- **En el ordenador no cambia nada**: todo lo de móvil va con `max-md:` / `md:hidden`. Comprueba siempre a 390 px y a 1280 px.
+- `src/components/mobile.tsx` (cliente):
+  - `<Sheet title trigger defaultOpen closeHref>`: en el móvil, los formularios van en una hoja que sube desde abajo; en el ordenador se ven en su sitio (`md:contents`). `trigger="fab"` = botón + flotante; un texto = botón normal. Al editar (`?edit=`), `defaultOpen` + `key={id}` + `closeHref` (la URL sin `edit`). El borrar de la edición va dentro de la hoja, después del form (no anidar forms) y con `md:hidden`.
+  - `<SectionTabs id tabs initial>`: pestañas solo en el móvil. Cada bloque lleva `data-panel="pestaña"`; los que no lo llevan se ven siempre. La pestaña va en `?vista=` y se copia sola a los campos `back`. Los enlaces que deban caer en otra pestaña llevan `&vista=…`.
+  - En las listas del móvil se toca la fila para editar; los botones Editar/Borrar por fila solo se ven en el ordenador.
+- Formularios dentro de hoja: quita el aspecto de tarjeta en el móvil (`max-md:border-0 max-md:p-0 max-md:shadow-none`) y oculta su título (`max-md:hidden`), porque ya lo pone la hoja.
+- `.input` mide 16 px en el móvil para que el iPhone no haga zoom al tocar un campo.
+- App instalable: `src/app/manifest.ts`, iconos en `public/icons/` y `src/app/apple-icon.png` (regenerables con Inter SemiBold, "MA" blanco sobre tinta). `/manifest.webmanifest` está en `PUBLIC_PATHS` del middleware. `viewportFit: "cover"`: usa `env(safe-area-inset-*)` en lo que vaya pegado a los bordes.
+- Hecho en Finanzas (Resumen / Movimientos / Fijos / Saldos). Pendiente: Resumen, Tareas, Entrenos, Compras y Vacaciones.
+
 ## Integraciones
 - **Google Calendar** (`src/lib/google.ts`): sincroniza solo de la agenda a Google. Las **tareas con fecha y hora** se copian como evento de 15 min con aviso (`upsertGoogleTask`); al marcarlas hechas se borra. Las tareas `kind='compra'` ("Hacer la compra") **no** van a Google. Variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. La conexión (conectar, sincronizar, desconectar) está en Tareas. Si falla, la tarea se guarda igualmente y se avisa con `?gcal=error_sync`.
 - **Atajo del iPhone (Recordatorios)**: "Hacer la compra" se lleva a Recordatorios con un Atajo de iOS que lee `GET /api/compras/lista?token=…` (JSON `{ titulo, lista, productos, fecha }`). La ruta no usa sesión (está en `PUBLIC_PATHS` del middleware): llama con la clave anónima a la función `shortcut_super_list(token)` (`security definer`, migración 0011). La clave se crea o se cambia en Compras → Súper (`regenerateShortcutToken`).
@@ -93,8 +105,6 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - Haz commit o push solo cuando te lo pida.
 
 ## Ideas pendientes / mejoras propuestas
-- Botón "+" flotante de alta rápida en móvil y menú inferior tipo app.
-- PWA (instalable, icono en la pantalla de inicio).
 - Presupuestos por categoría con aviso al pasarse.
 - Exportar movimientos o entrenos a CSV.
 - Sincronización con Garmin programada con Vercel Cron (necesitaría `SUPABASE_SERVICE_ROLE_KEY`).

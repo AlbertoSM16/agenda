@@ -5,7 +5,7 @@
 /* Tema claro minimalista (modelo "Krono"): blanco, tinta (gray-900) y grises.
    El color solo se usa cuando informa: verde = ingreso, rojo = gasto, azul = ahorro, violeta = inversión. */
 @layer base {
-  :root { color-scheme: light; accent-color: #111827; }
+  :root { color-scheme: light; accent-color: #111827; -webkit-tap-highlight-color: transparent; }
   body { @apply bg-white font-sans text-gray-900 antialiased selection:bg-gray-200 selection:text-gray-900; }
   /* Las cifras usan números tabulares para que se alineen. */
   .font-mono { font-variant-numeric: tabular-nums; }
@@ -18,7 +18,8 @@
 @layer components {
   .card { @apply rounded-2xl border border-gray-200 bg-white p-5 shadow-minimal; }
   .card-inner { @apply rounded-xl border border-gray-200 bg-surface; }
-  .input { @apply w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 placeholder-[#9CA3AF] outline-none transition-colors focus:border-gray-900; }
+  /* En móvil, 16 px: con menos, el iPhone hace zoom al tocar el campo. */
+  .input { @apply w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-base text-gray-900 sm:text-sm placeholder-[#9CA3AF] outline-none transition-colors focus:border-gray-900; }
   .label { @apply mb-1.5 block text-xs font-medium text-gray-500; }
   .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-surface px-3 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-100 disabled:opacity-50; }
   .btn-primary { @apply btn border-gray-900 bg-gray-900 text-white hover:bg-gray-800; }
@@ -38,4 +39,7 @@
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   .fade-in { animation: fade-in 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
   @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  /* Hoja inferior del móvil (components/mobile.tsx). */
+  .sheet-up { animation: sheet-up 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 }
