@@ -6,6 +6,8 @@ Agenda personal web para volcar todo en un solo sitio:
 - **Tareas**: prioridad, fecha límite, estado, filtros (pendientes / hechas / todas).
 - **Finanzas**: gastos e ingresos diarios, balance mensual, gasto medio diario y desglose por categoría.
 - **Vacaciones**: calendario del año donde marcas vacaciones, festivos y asuntos propios. Cuenta los días laborables gastados y los que te quedan del cupo anual.
+- **Presupuestos**: en Finanzas → Resumen, un límite por categoría y nómina con una barra de cuánto llevas.
+- **Avisos**: notificaciones en el móvil de tareas, presupuestos y vacaciones sin usar.
 - **Compras**: lista de cosas que quieres comprar con precio estimado y prioridad. Al marcar algo como comprado puede registrarse solo como gasto.
 
 Stack: Next.js 15 (App Router, Server Actions) + Tailwind CSS, con Supabase (Postgres + Auth). Se despliega en Vercel.
@@ -58,6 +60,18 @@ Las tareas con fecha y hora pueden copiarse automáticamente en tu Google Calend
 Notas:
 - La sincronización va de la agenda a Google. Los cambios que hagas directamente en Google no vuelven a la agenda. Si borras un aviso en Google y luego editas la tarea en la agenda, se vuelve a crear.
 - El aviso "Predeterminado de Google" usa los avisos por defecto de tu calendario. Puedes elegir "Sin aviso" o desde "a la hora del evento" hasta "1 semana antes".
+
+### Avisos en el móvil
+
+Una tarea programada de Vercel pasa cada 15 minutos y manda los avisos que toquen. Garmin no se sincroniza ahí: sigue actualizándose al abrir Entrenos.
+
+1. Ejecuta `supabase/migrations/0014_presupuestos_avisos.sql` en el SQL Editor de Supabase.
+2. En Vercel → Settings → Environment Variables añade:
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY`, generadas con `npx web-push generate-vapid-keys`.
+   - `CRON_SECRET`, una cadena aleatoria (`openssl rand -hex 32`).
+   - `SUPABASE_SERVICE_ROLE_KEY`, en Supabase → Project Settings → API Keys → clave secreta. Es una clave muy delicada: solo va en Vercel, nunca en el código.
+3. Vuelve a desplegar.
+4. En el iPhone, abre la app **desde el icono de la pantalla de inicio**, ve a **Más → Avisos** y pulsa **Activar avisos en este dispositivo**. En Safari normal el iPhone no deja recibir avisos.
 
 ### Apuntar gastos con Siri
 

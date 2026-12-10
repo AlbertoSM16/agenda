@@ -9,7 +9,7 @@ import { deleteGoogleEvent, googleSession, revokeToken, taskHasSlot, upsertGoogl
 import { isKind, isVacationKind, VACATION_KINDS, type Task } from "./types";
 import { back, num, required, str, withParam } from "./form";
 
-const TABLES = ["tasks", "transactions", "recurring_transactions", "shopping_items", "workouts", "exercises", "vacations"] as const;
+const TABLES = ["tasks", "transactions", "recurring_transactions", "shopping_items", "workouts", "exercises", "vacations", "budgets"] as const;
 type Table = (typeof TABLES)[number];
 
 async function save(table: Table, fd: FormData, data: Record<string, unknown>, fallback: string) {
@@ -294,6 +294,27 @@ export async function setShoppingStatus(fd: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(back(fd, "/compras"));
+}
+
+// ---------- Presupuestos ----------
+
+/** Crea o cambia el presupuesto de una categoría (uno por categoría). */
+export async function saveBudget(fd: FormData) {
+  const category = required(str(fd, "category"), "categoría");
+  const amount = required(num(fd, "amount"), "importe");
+  if (amount <= 0) throw new Error("El presupuesto debe ser mayor que 0");
+  const supabase = await createClient();
+  const id = str(fd, "id");
+  // Si ya hay uno para esa categoría (y no es el que se edita), se actualiza ese en vez de duplicarlo.
+  const { data: same } = await supabase.from("budgets").select("id").eq("category", category).maybeSingle();
+  if (same && same.id !== id && id) await supabase.from("budgets").delete().eq("id", id);
+  const target = same?.id ?? id;
+  const { error } = target
+    ? await supabase.from("budgets").update({ category, amount }).eq("id", target)
+    : await supabase.from("budgets").insert({ category, amount });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+  redirect(back(fd, "/finanzas"));
 }
 
 // ---------- Vacaciones ----------
