@@ -3,18 +3,23 @@
 
 /** Palabras clave → categoría de gasto (las de EXPENSE_CATEGORIES). La primera que aparezca gana. */
 const KEYWORDS: [string, string[]][] = [
-  ["Supermercado", ["mercadona", "lidl", "carrefour", "aldi", "alcampo", "eroski", "hipercor", "covirán", "coviran", "supermercado", "súper", "super", "compra"]],
-  ["Transporte", ["gasolina", "gasoil", "gasóleo", "diesel", "diésel", "combustible", "parking", "aparcamiento", "metro", "bus", "autobús", "autobus", "taxi", "uber", "cabify", "bolt", "tren", "renfe", "ave", "peaje", "itv", "taller"]],
-  ["Restaurantes", ["restaurante", "cena", "comida", "almuerzo", "desayuno", "bar", "café", "cafe", "cerveza", "cervezas", "tapas", "pizza", "hamburguesa", "burger", "kebab", "sushi", "menú", "menu", "glovo", "just eat"]],
-  ["Ocio", ["cine", "concierto", "entradas", "entrada", "discoteca", "copas", "fiesta", "museo", "teatro", "juego", "videojuego", "ps5"]],
-  ["Suscripciones", ["netflix", "spotify", "hbo", "max", "disney", "prime", "icloud", "youtube", "suscripción", "suscripcion"]],
-  ["Ropa", ["ropa", "zapatillas", "zapatos", "camiseta", "pantalón", "pantalon", "chaqueta", "zara", "decathlon"]],
+  ["Supermercado", ["mercadona", "lidl", "carrefour", "aldi", "alcampo", "eroski", "hipercor", "covirán", "coviran", "supermercado", "súper", "super", "compra", "frutería", "fruteria", "fruta"]],
+  ["Bares", ["bar", "bares", "cerveza", "cervezas", "caña", "cañas", "copa", "copas", "copera", "tapas", "vino", "discoteca"]],
+  ["Restaurantes", ["restaurante", "cena", "comida", "almuerzo", "desayuno", "café", "cafe", "churros", "pizza", "hamburguesa", "burger", "kebab", "sushi", "menú", "menu", "glovo", "just eat", "cookie"]],
+  ["Transporte", ["gasolina", "gasoil", "gasóleo", "diesel", "diésel", "combustible", "parking", "aparcamiento", "metro", "bus", "autobús", "autobus", "alsa", "taxi", "uber", "cabify", "bolt", "tren", "renfe", "ave", "peaje", "itv", "taller"]],
+  ["Deporte", ["gimnasio", "gym", "garmin", "suplementos", "suplementación", "suplementacion", "proteína", "proteina", "bici", "bicicleta", "carrera", "dorsal", "natación", "natacion", "piscina", "decathlon"]],
+  ["Cuidado personal", ["barbería", "barberia", "peluquería", "peluqueria", "corte", "pelo"]],
+  ["Viajes", ["hotel", "vuelo", "avión", "avion", "airbnb", "booking", "viaje"]],
+  ["Ocio", ["cine", "concierto", "entradas", "entrada", "fiesta", "museo", "teatro", "juego", "videojuego", "ps5", "play"]],
+  ["Suscripciones", ["netflix", "spotify", "hbo", "max", "disney", "prime", "icloud", "youtube", "claude", "chatgpt", "suscripción", "suscripcion"]],
+  ["Ropa", ["ropa", "zapatillas", "zapatos", "camiseta", "pantalón", "pantalon", "chaqueta", "jersey", "zara"]],
   ["Salud", ["farmacia", "médico", "medico", "dentista", "fisio", "fisioterapeuta", "óptica", "optica"]],
   ["Facturas", ["luz", "agua", "internet", "fibra", "móvil", "movil", "teléfono", "telefono", "factura"]],
   ["Vivienda", ["alquiler", "comunidad", "piso"]],
-  ["Regalos", ["regalo", "regalos", "cumpleaños"]],
+  ["Regalos", ["regalo", "regalos", "cumpleaños", "flores"]],
   ["Formación", ["curso", "libro", "libros", "academia", "matrícula", "matricula"]],
-  ["Tecnología", ["amazon", "cargador", "auriculares", "ordenador", "portátil", "portatil"]],
+  ["Tecnología", ["cargador", "auriculares", "ordenador", "portátil", "portatil", "monitor", "iphone"]],
+  ["Compras", ["amazon", "aliexpress", "shein"]],
 ];
 
 /** Palabras de relleno que Siri suele dejar en el texto dictado. */

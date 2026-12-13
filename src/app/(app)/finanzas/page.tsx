@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, addMonths, eur, fmtDate, isYearMonth, monthLabel, todayISO } from "@/lib/format";
 import { currentPeriodYm, loadPaydays, period, periodDays, periodLabel } from "@/lib/periods";
 import {
-  EXPENSE_CATEGORIES, INCOME_CATEGORIES, INVESTMENT_CATEGORIES, KIND_LIST, KINDS, SAVINGS_CATEGORIES, isKind, type Budget, type Transaction,
+  CATEGORIES, EXPENSE_CATEGORIES, KIND_LIST, KINDS, isKind, type Budget, type Transaction,
 } from "@/lib/types";
 import { regenerateShortcutToken, saveBalances, saveBudget, saveRecurring, saveTransaction } from "@/lib/actions";
 import { loadBalances } from "@/lib/balances";
@@ -36,6 +36,39 @@ const KIND_STYLE = {
 
 /** Tipos que se pueden poner como movimiento fijo mensual. */
 const FIXED_KINDS = ["gasto", "ahorro", "inversion"] as const;
+
+// Cada desplegable de categoría solo se ve con su tipo marcado (sin JavaScript, con :has).
+const SHOW_FOR_KIND: Record<Transaction["kind"], string> = {
+  gasto: "group-has-[[name=kind][value=gasto]:checked]:block",
+  ingreso: "group-has-[[name=kind][value=ingreso]:checked]:block",
+  ahorro: "group-has-[[name=kind][value=ahorro]:checked]:block",
+  inversion: "group-has-[[name=kind][value=inversion]:checked]:block",
+};
+
+/** Opciones de un desplegable de categoría; si la categoría guardada ya no está en la lista, se añade al final para no perderla. */
+function CategoryOptions({ list, current }: { list: string[]; current?: string | null }) {
+  return (
+    <>
+      {list.map((c) => <option key={c} value={c}>{c}</option>)}
+      {current && !list.includes(current) && <option value={current}>{current} (antigua)</option>}
+    </>
+  );
+}
+
+/** Un desplegable por tipo de movimiento (category_gasto, category_ingreso…); el formulario debe tener la clase `group`. */
+function CategorySelects({ kinds, kind, current }: { kinds: readonly Transaction["kind"][]; kind: Transaction["kind"]; current?: string | null }) {
+  return (
+    <>
+      {kinds.map((k) => (
+        <select key={k} name={`category_${k}`} className={`input hidden ${SHOW_FOR_KIND[k]}`}
+          defaultValue={k === kind && current ? current : ""}>
+          <option value="" disabled>Elige una…</option>
+          <CategoryOptions list={CATEGORIES[k]} current={k === kind ? current : null} />
+        </select>
+      ))}
+    </>
+  );
+}
 
 export default async function FinancePage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
@@ -239,10 +272,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Categoría">
-              <input className="input" name="category" list="categorias" defaultValue={editing?.category ?? sp.cat ?? ""} placeholder="Supermercado…" />
-              <datalist id="categorias">
-                {[...new Set([...cats.map(([c]) => c), ...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES, ...SAVINGS_CATEGORIES, ...INVESTMENT_CATEGORIES])].map((c) => <option key={c} value={c} />)}
-              </datalist>
+              <CategorySelects kinds={KIND_LIST} kind={editing?.kind ?? tipo ?? "gasto"} current={editing?.category ?? sp.cat} />
             </Field>
             <Field label="Método de pago">
               <select className="input" name="payment_method" defaultValue={editing?.payment_method ?? ""}>
@@ -315,7 +345,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
           <Sheet key={editingFixed?.id ?? "nuevo-fijo"} trigger="Añadir movimiento fijo"
             title={editingFixed ? "Editar movimiento fijo" : "Nuevo movimiento fijo"}
             defaultOpen={!!editingFixed} closeHref={editingFixed ? inVista("fijos") : undefined}>
-          <form action={saveRecurring} className="flex flex-col gap-3 lg:col-span-5">
+          <form action={saveRecurring} className="group flex flex-col gap-3 lg:col-span-5">
             <h3 className="text-sm font-semibold text-gray-900 max-md:hidden">{editingFixed ? "Editar movimiento fijo" : "Añadir movimiento fijo"}</h3>
             {editingFixed && <input type="hidden" name="id" value={editingFixed.id} />}
             <input type="hidden" name="back" value={`${inVista("fijos")}#fijos`} />
@@ -345,7 +375,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                 <input className="input font-mono" name="start_month" type="month" defaultValue={editingFixed?.start_month.slice(0, 7) ?? today.slice(0, 7)} />
               </Field>
               <Field label="Categoría">
-                <input className="input" name="category" list="categorias" defaultValue={editingFixed?.category ?? ""} placeholder="Vivienda…" />
+                <CategorySelects kinds={FIXED_KINDS} kind={editingFixed?.kind ?? "gasto"} current={editingFixed?.category} />
               </Field>
             </div>
             <Field label="Método de pago">
@@ -593,7 +623,10 @@ function Budgets({ budgets, spent, editingId, back, daysLeft }: {
             <input type="hidden" name="back" value={`${back}#presupuestos`} />
             <div className="grid grid-cols-2 gap-3">
               <Field label="Categoría *">
-                <input className="input" name="category" list="categorias" required defaultValue={editing?.category ?? ""} placeholder="Restaurantes…" />
+                <select className="input" name="category" required defaultValue={editing?.category ?? ""}>
+                  <option value="" disabled>Elige una…</option>
+                  <CategoryOptions list={EXPENSE_CATEGORIES} current={editing?.category} />
+                </select>
               </Field>
               <Field label="Límite por nómina (€) *">
                 <input className="input font-mono" name="amount" type="text" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" required defaultValue={editing?.amount ?? ""} placeholder="150" />
