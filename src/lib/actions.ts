@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { createClient } from "./supabase/server";
 import { todayISO } from "./format";
 import { deleteGoogleEvent, googleSession, revokeToken, taskHasSlot, upsertGoogleTask } from "./google";
-import { isKind, isVacationKind, VACATION_KINDS, type Task } from "./types";
+import { isKind, isVacationKind, matchCategory, VACATION_KINDS, type Task, type Transaction } from "./types";
 import { back, num, required, str, withParam } from "./form";
 
 const TABLES = ["tasks", "transactions", "recurring_transactions", "shopping_items", "workouts", "exercises", "vacations", "budgets"] as const;
@@ -147,6 +147,12 @@ function kindOf(fd: FormData) {
   return isKind(k) ? k : "gasto";
 }
 
+/** Categoría del desplegable del tipo elegido (category_gasto…). Las antiguas que ya no están en la lista se respetan al editar. */
+function categoryOf(fd: FormData, kind: Transaction["kind"]) {
+  const raw = str(fd, `category_${kind}`) ?? str(fd, "category");
+  return matchCategory(kind, raw) ?? raw ?? "Otros";
+}
+
 export async function saveTransaction(fd: FormData) {
   const amount = required(num(fd, "amount"), "importe");
   if (amount <= 0) throw new Error("El importe debe ser mayor que 0");
@@ -155,7 +161,7 @@ export async function saveTransaction(fd: FormData) {
     kind,
     amount,
     from_savings: kind === "gasto" && fd.get("from_savings") === "on",
-    category: str(fd, "category") ?? "Otros",
+    category: categoryOf(fd, kind),
     description: str(fd, "description"),
     date: str(fd, "date") ?? todayISO(),
     payment_method: str(fd, "payment_method"),
@@ -167,11 +173,12 @@ export async function saveRecurring(fd: FormData) {
   if (amount <= 0) throw new Error("El importe debe ser mayor que 0");
   const day = Math.trunc(num(fd, "day_of_month") ?? 1);
   const start = str(fd, "start_month");
+  const kind = kindOf(fd);
   await save("recurring_transactions", fd, {
-    kind: kindOf(fd),
+    kind,
     amount,
     description: required(str(fd, "description"), "concepto"),
-    category: str(fd, "category") ?? "Otros",
+    category: categoryOf(fd, kind),
     payment_method: str(fd, "payment_method"),
     day_of_month: Math.min(31, Math.max(1, day)),
     ...(start && /^\d{4}-\d{2}$/.test(start) ? { start_month: `${start}-01` } : {}),
@@ -300,7 +307,8 @@ export async function setShoppingStatus(fd: FormData) {
 
 /** Crea o cambia el presupuesto de una categoría (uno por categoría). */
 export async function saveBudget(fd: FormData) {
-  const category = required(str(fd, "category"), "categoría");
+  const raw = required(str(fd, "category"), "categoría");
+  const category = matchCategory("gasto", raw) ?? raw;
   const amount = required(num(fd, "amount"), "importe");
   if (amount <= 0) throw new Error("El presupuesto debe ser mayor que 0");
   const supabase = await createClient();

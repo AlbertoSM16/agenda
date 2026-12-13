@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { addDays, eur, todayISO } from "@/lib/format";
 import { guessCategory, parseAmount, parseExpenseText } from "@/lib/expense-text";
+import { matchCategory } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,8 @@ async function handle(request: NextRequest, input: Record<string, unknown>) {
     p_token: token,
     p_amount: amount,
     p_description: description,
-    p_category: get("categoria"),
+    // Solo categorías de la lista fija; si no cuadra, la función usa la del último gasto igual o la adivinada.
+    p_category: matchCategory("gasto", get("categoria")),
     p_guess: guessCategory(description),
     p_date: date,
     p_payment_method: get("metodo"),
