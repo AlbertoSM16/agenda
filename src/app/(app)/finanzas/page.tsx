@@ -90,14 +90,19 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
   const months = Array.from({ length: 6 }, (_, i) => addMonths(ym, i - 5));
   const periods = months.map((m) => period(m, paydays, today));
 
-  const [mainRes, histRes, bal, tokenRes, budgetRes] = await Promise.all([
+  const [mainRes, histRes, bal, tokenRes, budgetRes, plansRes] = await Promise.all([
     supabase.from("transactions").select("*").gte("date", cur.start).lt("date", cur.end)
       .order("date", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("transactions").select("kind,amount,date").gte("date", periods[0].start).lt("date", cur.end),
     loadBalances(supabase),
     supabase.from("shortcut_tokens").select("token").maybeSingle(),
     supabase.from("budgets").select("id,category,amount").order("category"),
+    // Planes (sección Planes) para ir contra uno al pagar con lo ahorrado. Son opcionales: si la tabla
+    // aún no existe, el desplegable no sale y el resto de Finanzas funciona igual.
+    supabase.from("plans").select("id,name,done").order("start_date", { nullsFirst: false }),
   ]);
+  const plans = (plansRes.data ?? []) as { id: string; name: string; done: boolean }[];
+  const planName = new Map(plans.map((p) => [p.id, p.name]));
   const budgets = ((budgetRes.data ?? []) as Budget[]).map((b) => ({ ...b, amount: Number(b.amount) }));
   // Dirección privada para el Atajo de Siri que apunta gastos (misma clave que el de la compra).
   const token = (tokenRes.data as { token: string } | null)?.token;
@@ -263,6 +268,15 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
               <span className="mt-0.5 block text-xs text-gray-500">Cuenta como gasto, pero se descuenta de lo ahorrado y no de la cuenta. Para regalos, viajes…</span>
             </span>
           </label>
+          {/* Solo con "Gasto" y "Pagado con lo ahorrado" marcados: el gasto se descuenta de lo apartado para ese plan. */}
+          {plans.some((p) => !p.done || p.id === editing?.plan_id) && (
+            <Field label="¿De qué plan?" className="hidden group-has-[[name=kind][value=gasto]:checked]:group-has-[[name=from\_savings]:checked]:block">
+              <select className="input" name="plan_id" defaultValue={editing?.plan_id ?? ""}>
+                <option value="">Ninguno (ahorro libre)</option>
+                {plans.filter((p) => !p.done || p.id === editing?.plan_id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </Field>
+          )}
           <Field label="Concepto">
             <input className="input" name="description" defaultValue={editing?.description ?? ""} placeholder="Ej. Compra Mercadona, Spotify…" />
           </Field>
@@ -458,7 +472,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                       <span className="truncate">{t.description || t.category}</span>
                     </p>
                     <p className="truncate text-xs text-gray-500">
-                      <span className="font-mono">{fmtDate(t.date, { day: "numeric", month: "short" })}</span> · {t.category}{isPluxee(t.payment_method) && " · Pluxee"}
+                      <span className="font-mono">{fmtDate(t.date, { day: "numeric", month: "short" })}</span> · {t.category}{isPluxee(t.payment_method) && " · Pluxee"}{t.plan_id && planName.has(t.plan_id) && ` · ${planName.get(t.plan_id)}`}
                     </p>
                   </div>
                   <span className={`shrink-0 font-mono text-sm font-semibold ${KINDS[t.kind].color}`}>{KINDS[t.kind].sign}{eur(t.amount)}</span>
@@ -495,7 +509,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                     <td className="hidden px-2 py-3 sm:table-cell">
                       <Link href={`${base}&cat=${encodeURIComponent(t.category)}&vista=movimientos`} className="rounded-md border border-gray-200 bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700 hover:text-gray-900">{t.category}</Link>
                     </td>
-                    <td className={`hidden px-2 py-3 font-mono text-xs md:table-cell ${KINDS[t.kind].color}`}>{KINDS[t.kind].label}{t.from_savings && <span className="block text-[10px] text-sky-600">con ahorro</span>}</td>
+                    <td className={`hidden px-2 py-3 font-mono text-xs md:table-cell ${KINDS[t.kind].color}`}>{KINDS[t.kind].label}{t.from_savings && <span className="block text-[10px] text-sky-600">con ahorro{t.plan_id && planName.has(t.plan_id) && ` · ${planName.get(t.plan_id)}`}</span>}</td>
                     <td className={`whitespace-nowrap px-2 py-3 text-right font-mono font-semibold ${KINDS[t.kind].color}`}>{KINDS[t.kind].sign}{eur(t.amount)}</td>
                     <td className="px-2 py-3">
                       <div className="flex justify-end gap-1">

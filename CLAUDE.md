@@ -21,7 +21,7 @@ Para comprobar que compila sin `.env.local`:
 ```
 src/middleware.ts                 refresca la sesión y redirige a /login si no hay usuario
 src/app/(app)/layout.tsx          menú lateral (Nav) + contadores; todas las páginas privadas cuelgan de aquí
-src/app/(app)/<sección>/page.tsx  tareas, finanzas, compras, vacaciones, entrenos (+ [id], ejercicios)
+src/app/(app)/<sección>/page.tsx  tareas, finanzas, planes, compras, vacaciones, entrenos (+ [id], ejercicios)
 src/app/(app)/page.tsx            panel "Resumen"
 src/lib/actions.ts                Server Actions generales (tareas, Google Calendar, finanzas, compras, vacaciones, deleteRow)
 src/lib/actions-entrenos.ts       Server Actions de entrenos, plan semanal y Garmin
@@ -33,6 +33,7 @@ src/lib/form.ts                   helpers str/num/back/required/withParam para l
 src/lib/format.ts                 fechas, zona horaria, euros, ritmos, duraciones
 src/lib/types.ts                  tipos + configuración visual (PRIORITIES, SPORTS, KINDS, VACATION_KINDS…)
 src/lib/vacations.ts              cálculos de vacaciones (días laborables, cupo del año)
+src/lib/plans.ts                  planes: lo apartado, lo gastado y lo reservado del ahorro (loadPlans)
 src/lib/db.ts                     dbError(): convierte errores de Supabase en un aviso visible
 src/lib/google.ts                 Google Calendar (OAuth + avisos de las tareas)
 src/lib/garmin/                   cliente NO oficial de Garmin Connect (sso, api, sync, map, crypto)
@@ -60,10 +61,10 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 
 ## Base de datos (Supabase)
 - Cada tabla: `id uuid`, `user_id uuid default auth.uid()`, RLS con la política `"solo propietario"` y **`grant select, insert, update, delete … to authenticated`**. Los proyectos nuevos de Supabase NO dan permisos automáticos a la API: sin el GRANT, las consultas fallan con *permission denied* y la app sale vacía.
-- Las migraciones nuevas van en `supabase/migrations/000N_nombre.sql` (la siguiente es la **0017**). Recuérdale al usuario que tiene que ejecutarlas en el SQL Editor; no hay CLI de Supabase conectada.
+- Las migraciones nuevas van en `supabase/migrations/000N_nombre.sql` (la siguiente es la **0018**). Recuérdale al usuario que tiene que ejecutarlas en el SQL Editor; no hay CLI de Supabase conectada.
 - Las secciones de Agenda (eventos) y Notas se quitaron en diciembre de 2026. Las tablas `events` y `notes` siguen en Supabase con los datos antiguos, pero la app ya no las usa.
 - **Categorías fijas** (migración 0015): las listas están en `types.ts` (`CATEGORIES` por tipo; `matchCategory` ignora mayúsculas y tildes). En los formularios hay un desplegable por tipo (`category_gasto`, `category_ingreso`…) que se muestra con `:has` según el tipo marcado; las categorías antiguas que ya no están en la lista salen como «(antigua)» al editar. Para añadir una categoría, añádela a la lista (y a `KEYWORDS` en `expense-text.ts` si el Atajo debe adivinarla).
-- Tablas: `tasks`, `transactions` (`kind`: gasto | ingreso | ahorro | inversion; ahorro e inversión NO son gasto; `from_savings` = gasto pagado con lo ahorrado: cuenta como gasto pero resta del ahorro, no de la cuenta; `payment_method = 'Pluxee'` = tarjeta comedor: cuenta como gasto pero no resta de la cuenta, porque ese dinero ya viene descontado de la nómina; usa `paidFromAccount()` de `types.ts` para calcular lo que sale de la cuenta), `finance_balances` (saldos de partida, ver `src/lib/balances.ts`), `recurring_transactions` (gastos fijos; los genera `ensureRecurring` en `src/lib/recurring.ts` al abrir Finanzas o el Resumen), `shopping_items` (`list`: deseos | super; el súper es una lista rápida sin precio), `google_accounts`, `shortcut_tokens` (clave del Atajo del iPhone), `garmin_accounts`, `workouts`, `exercises`, `workout_sets`, `training_plan`, `vacations` (`kind`: vacaciones | asuntos | festivo | otro; de `start_date` a `end_date` incluidos; solo `vacaciones` gasta del cupo, contando lunes a viernes sin festivos), `vacation_allowance` (días de vacaciones por año; si no hay fila se usan 22), `budgets` (límite de gasto por categoría y periodo de nómina), `push_subscriptions` (dispositivos con avisos), `notification_prefs` (qué avisos quiere; sin fila = todos), `notification_log` (avisos enviados; la clave única evita repetirlos).
+- Tablas: `tasks`, `transactions` (`kind`: gasto | ingreso | ahorro | inversion; ahorro e inversión NO son gasto; `from_savings` = gasto pagado con lo ahorrado: cuenta como gasto pero resta del ahorro, no de la cuenta; `payment_method = 'Pluxee'` = tarjeta comedor: cuenta como gasto pero no resta de la cuenta, porque ese dinero ya viene descontado de la nómina; usa `paidFromAccount()` de `types.ts` para calcular lo que sale de la cuenta), `finance_balances` (saldos de partida, ver `src/lib/balances.ts`), `recurring_transactions` (gastos fijos; los genera `ensureRecurring` en `src/lib/recurring.ts` al abrir Finanzas o el Resumen), `shopping_items` (`list`: deseos | super; el súper es una lista rápida sin precio), `google_accounts`, `shortcut_tokens` (clave del Atajo del iPhone), `garmin_accounts`, `workouts`, `exercises`, `workout_sets`, `training_plan`, `vacations` (`kind`: vacaciones | asuntos | festivo | otro; de `start_date` a `end_date` incluidos; solo `vacaciones` gasta del cupo, contando lunes a viernes sin festivos), `vacation_allowance` (días de vacaciones por año; si no hay fila se usan 22), `budgets` (límite de gasto por categoría y periodo de nómina), `plans` (migración 0017: viajes, escapadas… con `allocated` = lo apartado del ahorro, `target` opcional, `done`; ahorro libre = ahorro de `loadBalances` − lo apartado y no gastado de los planes activos; `transactions.plan_id` = gasto pagado con lo ahorrado que va contra un plan), `push_subscriptions` (dispositivos con avisos), `notification_prefs` (qué avisos quiere; sin fila = todos), `notification_log` (avisos enviados; la clave única evita repetirlos).
 - Para probar una migración: Postgres en Docker con un esquema `auth` simulado (`auth.users`, `auth.uid()` leyendo `request.jwt.claim.sub`, roles `authenticated`/`anon`).
 - `supabase/import_*.sql` lleva **datos personales**: está en `.gitignore`. No lo subas nunca.
 
@@ -73,7 +74,7 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - Clases base en `globals.css`: `.card .card-inner .input .label .btn .btn-primary .btn-sm .badge .chip .h2 .kpi-label .notice-ok .notice-error .check`. El botón principal es tinta (`btn-primary`), no de color.
 - **Monocromo**: el color solo aparece donde informa: verde = ingreso, rojo = gasto, azul (sky) = ahorro, violeta = inversión, y las insignias de deporte/tipo de vacaciones/prioridad (`types.ts`). Las secciones NO tienen color propio (`ACCENTS` en `ui.tsx` solo pinta un punto en los KPI semánticos).
 - Insignias claras del tipo `bg-X-50 text-X-700 border-X-200`. Cifras en `font-mono`, que es Inter con números tabulares (no hay fuente monoespaciada).
-- Menú: pestañas arriba (`Nav`) desde `md`, y en móvil barra inferior (`BottomNav`) con Resumen, Tareas, Finanzas, Entrenos y "Más" (Compras, Vacaciones, Avisos). Contenido centrado en `max-w-5xl`.
+- Menú: pestañas arriba (`Nav`) desde `md`, y en móvil barra inferior (`BottomNav`) con Resumen, Tareas, Finanzas, Entrenos y "Más" (Planes, Compras, Vacaciones, Avisos). Contenido centrado en `max-w-5xl`.
 - Gráficos hechos a mano (SVG/CSS): `Donut.tsx` (escala de grises) y barras con `style={{ height: % }}`. Sin librerías de gráficos.
 - Nuevas páginas: `<PageHeader title subtitle>` + `<Kpi>` + `<CardTitle href>`. Prueba también a 390 px de ancho.
 
@@ -86,7 +87,7 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - Formularios dentro de hoja: quita el aspecto de tarjeta en el móvil (`max-md:border-0 max-md:p-0 max-md:shadow-none`) y oculta su título (`max-md:hidden`), porque ya lo pone la hoja.
 - `.input` mide 16 px en el móvil para que el iPhone no haga zoom al tocar un campo.
 - App instalable: `src/app/manifest.ts`, iconos en `public/icons/` y `src/app/apple-icon.png` (regenerables con Inter SemiBold, "MA" blanco sobre tinta). `/manifest.webmanifest` está en `PUBLIC_PATHS` del middleware. `viewportFit: "cover"`: usa `env(safe-area-inset-*)` en lo que vaya pegado a los bordes.
-- Pestañas: Finanzas (Resumen / Movimientos / Fijos / Saldos), Entrenos (Semana / Historial / Garmin), Vacaciones (Calendario / Periodos y cupo). Tareas, Compras (Deseos) y Vacaciones abren su formulario con el botón +.
+- Pestañas: Finanzas (Resumen / Movimientos / Fijos / Saldos), Entrenos (Semana / Historial / Garmin), Vacaciones (Calendario / Periodos y cupo). Tareas, Planes, Compras (Deseos) y Vacaciones abren su formulario con el botón +.
 - `?nuevo=1` abre directamente la hoja de alta (Finanzas, Tareas, Vacaciones, Entrenos): lo usan los botones rápidos del Resumen.
 
 ## Integraciones
