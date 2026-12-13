@@ -49,6 +49,8 @@ export interface Transaction {
   recurring_id?: string | null;
   /** Gasto pagado con lo ahorrado: cuenta como gasto pero sale del ahorro, no de la cuenta. */
   from_savings?: boolean;
+  /** Plan (viaje, escapada…) contra el que va un gasto pagado con lo ahorrado. */
+  plan_id?: string | null;
 }
 
 /** Gasto fijo mensual (alquiler, gimnasio…). */
@@ -136,6 +138,30 @@ export const KINDS = {
   ahorro: { label: "Ahorro", plural: "Ahorro", sign: "→", color: "text-sky-600" },
   inversion: { label: "Inversión", plural: "Inversión", sign: "↗", color: "text-violet-600" },
 } as const;
+
+// ---------- Planes (ahorro para viajes, escapadas…) ----------
+
+export type PlanKind = "viaje" | "escapada" | "otro";
+
+/** Un plan con dinero apartado del ahorro. `allocated` es lo apartado; `target`, lo que quieres juntar. */
+export interface Plan {
+  id: string;
+  name: string;
+  kind: PlanKind;
+  target: number | null;
+  allocated: number;
+  start_date: string | null;
+  notes: string | null;
+  done: boolean;
+}
+
+export const PLAN_KINDS: Record<PlanKind, { label: string; badge: string; bar: string }> = {
+  viaje: { label: "Viaje", badge: "bg-sky-50 text-sky-700 border-sky-200", bar: "bg-sky-500" },
+  escapada: { label: "Escapada", badge: "bg-teal-50 text-teal-700 border-teal-200", bar: "bg-teal-500" },
+  otro: { label: "Otro", badge: "bg-amber-50 text-amber-700 border-amber-200", bar: "bg-amber-400" },
+};
+
+export const isPlanKind = (s: string | null | undefined): s is PlanKind => !!s && s in PLAN_KINDS;
 
 // ---------- Vacaciones ----------
 

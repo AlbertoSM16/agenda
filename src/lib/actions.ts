@@ -6,10 +6,10 @@ import { randomBytes } from "node:crypto";
 import { createClient } from "./supabase/server";
 import { todayISO } from "./format";
 import { deleteGoogleEvent, googleSession, revokeToken, taskHasSlot, upsertGoogleTask } from "./google";
-import { isKind, isVacationKind, matchCategory, VACATION_KINDS, type Task, type Transaction } from "./types";
+import { isKind, isPlanKind, isVacationKind, matchCategory, VACATION_KINDS, type Task, type Transaction } from "./types";
 import { back, num, required, str, withParam } from "./form";
 
-const TABLES = ["tasks", "transactions", "recurring_transactions", "shopping_items", "workouts", "exercises", "vacations", "budgets"] as const;
+const TABLES = ["tasks", "transactions", "recurring_transactions", "shopping_items", "workouts", "exercises", "vacations", "budgets", "plans"] as const;
 type Table = (typeof TABLES)[number];
 
 async function save(table: Table, fd: FormData, data: Record<string, unknown>, fallback: string) {
@@ -157,10 +157,13 @@ export async function saveTransaction(fd: FormData) {
   const amount = required(num(fd, "amount"), "importe");
   if (amount <= 0) throw new Error("El importe debe ser mayor que 0");
   const kind = kindOf(fd);
+  const fromSavings = kind === "gasto" && fd.get("from_savings") === "on";
   await save("transactions", fd, {
     kind,
     amount,
-    from_savings: kind === "gasto" && fd.get("from_savings") === "on",
+    from_savings: fromSavings,
+    // Solo un gasto pagado con lo ahorrado puede ir contra un plan.
+    plan_id: fromSavings ? str(fd, "plan_id") : null,
     category: categoryOf(fd, kind),
     description: str(fd, "description"),
     date: str(fd, "date") ?? todayISO(),
@@ -199,6 +202,51 @@ export async function saveBalances(fd: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(back(fd, "/finanzas"));
+}
+
+// ---------- Planes ----------
+
+/** Crea o edita un plan (viaje, escapada…) con lo que tiene apartado del ahorro. */
+export async function savePlan(fd: FormData) {
+  const kindRaw = str(fd, "kind");
+  const target = num(fd, "target");
+  const allocated = num(fd, "allocated") ?? 0;
+  if (allocated < 0) throw new Error("Lo apartado no puede ser negativo");
+  const date = str(fd, "start_date");
+  await save("plans", fd, {
+    name: required(str(fd, "name"), "nombre"),
+    kind: isPlanKind(kindRaw) ? kindRaw : "viaje",
+    target: target && target > 0 ? target : null,
+    allocated: Math.round(allocated * 100) / 100,
+    start_date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+    notes: str(fd, "notes"),
+  }, "/planes");
+}
+
+/** Aparta más dinero del ahorro para un plan ("add") o lo devuelve al ahorro libre ("remove"). */
+export async function movePlanMoney(fd: FormData) {
+  const id = required(str(fd, "id"), "plan");
+  const amount = required(num(fd, "amount"), "cantidad");
+  if (amount <= 0) throw new Error("La cantidad debe ser mayor que 0");
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("plans").select("allocated").eq("id", id).single();
+  if (error) throw new Error(error.message);
+  const current = Number((data as { allocated: number }).allocated);
+  const next = fd.get("op") === "remove" ? Math.max(0, current - amount) : current + amount;
+  const upd = await supabase.from("plans").update({ allocated: Math.round(next * 100) / 100 }).eq("id", id);
+  if (upd.error) throw new Error(upd.error.message);
+  revalidatePath("/", "layout");
+  redirect(back(fd, "/planes"));
+}
+
+/** Marca un plan como hecho (lo que quedaba apartado vuelve al ahorro libre) o lo reactiva. */
+export async function togglePlanDone(fd: FormData) {
+  const id = required(str(fd, "id"), "plan");
+  const supabase = await createClient();
+  const { error } = await supabase.from("plans").update({ done: fd.get("done") === "1" }).eq("id", id);
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+  redirect(back(fd, "/planes"));
 }
 
 // ---------- Compras ----------
