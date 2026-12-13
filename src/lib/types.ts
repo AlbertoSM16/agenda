@@ -105,6 +105,18 @@ export function matchCategory(kind: keyof typeof CATEGORIES, value: string | nul
   return CATEGORIES[kind].find((c) => key(c) === key(value)) ?? null;
 }
 
+/** Formas de pago. Pluxee es la tarjeta comedor: se paga con dinero que ya viene descontado de la nómina. */
+export const PLUXEE = "Pluxee";
+export const PAYMENT_METHODS = ["Tarjeta", "Efectivo", "Bizum", "Transferencia", "Domiciliación", PLUXEE];
+export const isPluxee = (m: string | null | undefined) => !!m && m.trim().toLowerCase() === "pluxee";
+
+/**
+ * ¿Este gasto sale de la cuenta? No, si se pagó con lo ahorrado (sale del ahorro) o con Pluxee
+ * (el dinero de la tarjeta comedor ya se quitó de la nómina y nunca llegó a la cuenta).
+ */
+export const paidFromAccount = (t: { kind: string; from_savings?: boolean | null; payment_method?: string | null }) =>
+  t.kind === "gasto" && !t.from_savings && !isPluxee(t.payment_method);
+
 /** Tipos de movimiento, en el orden en que se muestran. */
 export const KIND_LIST = ["gasto", "ingreso", "ahorro", "inversion"] as const;
 export const isKind = (s: string | null | undefined): s is Transaction["kind"] =>

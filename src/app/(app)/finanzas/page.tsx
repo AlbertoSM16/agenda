@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, addMonths, eur, fmtDate, isYearMonth, monthLabel, todayISO } from "@/lib/format";
 import { currentPeriodYm, loadPaydays, period, periodDays, periodLabel } from "@/lib/periods";
 import {
-  CATEGORIES, EXPENSE_CATEGORIES, KIND_LIST, KINDS, isKind, type Budget, type Transaction,
+  CATEGORIES, EXPENSE_CATEGORIES, KIND_LIST, KINDS, PAYMENT_METHODS, isKind, isPluxee, paidFromAccount, type Budget, type Transaction,
 } from "@/lib/types";
 import { regenerateShortcutToken, saveBalances, saveBudget, saveRecurring, saveTransaction } from "@/lib/actions";
 import { loadBalances } from "@/lib/balances";
@@ -114,8 +114,10 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
   const invested = sum("inversion");
   // Gastos pagados con lo ahorrado: son gasto, pero no salen de la cuenta sino del ahorro.
   const fromSavings = all.filter((t) => t.kind === "gasto" && t.from_savings).reduce((s, t) => s + t.amount, 0);
+  // Gastos con la tarjeta comedor: son gasto, pero ese dinero ya se descontó de la nómina.
+  const pluxee = all.filter((t) => t.kind === "gasto" && isPluxee(t.payment_method)).reduce((s, t) => s + t.amount, 0);
   // Ahorro e inversión no son gasto, pero sí salen de la cuenta.
-  const available = income - (expense - fromSavings) - savings - invested;
+  const available = income - all.filter(paidFromAccount).reduce((s, t) => s + t.amount, 0) - savings - invested;
 
   const byCat = new Map<string, number>();
   for (const t of all) if (t.kind === "gasto") byCat.set(t.category, (byCat.get(t.category) ?? 0) + t.amount);
@@ -163,7 +165,9 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
         </div>
         <Kpi label="Ingresos" accent="emerald" icon={<ArrowUpRight className="h-4 w-4" />} value={<span className="text-emerald-600">{eur(income)}</span>} />
         <Kpi label="Gastos" accent="rose" icon={<ArrowDownRight className="h-4 w-4" />} value={<span className="text-red-600">{eur(expense)}</span>}
-          hint={fromSavings > 0 ? `${eur(fromSavings)} del ahorro` : `Media diaria ${eur(expense / Math.max(daysElapsed, 1))}`} />
+          hint={fromSavings > 0 || pluxee > 0
+            ? [fromSavings > 0 && `${eur(fromSavings)} del ahorro`, pluxee > 0 && `${eur(pluxee)} con Pluxee`].filter(Boolean).join(" · ")
+            : `Media diaria ${eur(expense / Math.max(daysElapsed, 1))}`} />
         <Kpi label="Ahorrado" accent="sky" icon={<PiggyBank className="h-4 w-4" />} value={<span className="text-sky-600">{eur(savings)}</span>}
           extra={income > 0 ? `${Math.round((savings / income) * 100)}% ingresos` : undefined}
           hint={fromSavings > 0 ? `−${eur(fromSavings)} en gastos` : undefined} />
@@ -277,11 +281,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
             <Field label="Método de pago">
               <select className="input" name="payment_method" defaultValue={editing?.payment_method ?? ""}>
                 <option value="">—</option>
-                <option>Tarjeta</option>
-                <option>Efectivo</option>
-                <option>Bizum</option>
-                <option>Transferencia</option>
-                <option>Domiciliación</option>
+                {PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}
               </select>
             </Field>
           </div>
@@ -381,11 +381,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
             <Field label="Método de pago">
               <select className="input" name="payment_method" defaultValue={editingFixed?.payment_method ?? "Domiciliación"}>
                 <option value="">—</option>
-                <option>Tarjeta</option>
-                <option>Efectivo</option>
-                <option>Bizum</option>
-                <option>Transferencia</option>
-                <option>Domiciliación</option>
+                {PAYMENT_METHODS.map((m) => <option key={m}>{m}</option>)}
               </select>
             </Field>
             <div className="flex gap-2">
@@ -462,7 +458,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                       <span className="truncate">{t.description || t.category}</span>
                     </p>
                     <p className="truncate text-xs text-gray-500">
-                      <span className="font-mono">{fmtDate(t.date, { day: "numeric", month: "short" })}</span> · {t.category}
+                      <span className="font-mono">{fmtDate(t.date, { day: "numeric", month: "short" })}</span> · {t.category}{isPluxee(t.payment_method) && " · Pluxee"}
                     </p>
                   </div>
                   <span className={`shrink-0 font-mono text-sm font-semibold ${KINDS[t.kind].color}`}>{KINDS[t.kind].sign}{eur(t.amount)}</span>
@@ -544,6 +540,7 @@ function SiriCard({ url, back }: { url: string | null; back: string }) {
       <p className="text-xs text-gray-500">
         Di «Oye Siri, apuntar gasto» y luego, por ejemplo, «12,50 en gasolina», «Mercadona 34 euros» o «ayer 8 € café».
         La categoría se pone sola: la del último gasto con ese concepto o la que corresponda (gasolina → Transporte).
+        Si lo pagas con la tarjeta comedor, añade «con Pluxee» («9,90 menú con Pluxee»).
       </p>
       {url ? (
         <>

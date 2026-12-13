@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { addDays, eur, todayISO } from "@/lib/format";
 import { guessCategory, parseAmount, parseExpenseText } from "@/lib/expense-text";
-import { matchCategory } from "@/lib/types";
+import { isPluxee, matchCategory } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ async function handle(request: NextRequest, input: Record<string, unknown>) {
     return typeof v === "string" || typeof v === "number" ? String(v).trim() || null : null;
   };
   const texto = get("texto");
-  const parsed = texto ? parseExpenseText(texto) : { amount: null, description: null, yesterday: false };
+  const parsed = texto ? parseExpenseText(texto) : { amount: null, description: null, yesterday: false, method: null };
   const amount = get("cantidad") ? parseAmount(get("cantidad")!) : parsed.amount;
   const description = get("concepto") ?? parsed.description;
   if (!amount) {
@@ -49,6 +49,8 @@ async function handle(request: NextRequest, input: Record<string, unknown>) {
   const fecha = get("fecha");
   const date = fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? fecha : parsed.yesterday ? addDays(today, -1) : today;
 
+  const metodo = get("metodo");
+  const method = isPluxee(metodo) ? "Pluxee" : metodo ?? parsed.method;
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -60,7 +62,7 @@ async function handle(request: NextRequest, input: Record<string, unknown>) {
     p_category: matchCategory("gasto", get("categoria")),
     p_guess: guessCategory(description),
     p_date: date,
-    p_payment_method: get("metodo"),
+    p_payment_method: method,
   });
   if (error) {
     console.error("Atajo gasto:", error);
@@ -72,7 +74,7 @@ async function handle(request: NextRequest, input: Record<string, unknown>) {
   const when = saved.date === today ? "" : saved.date === addDays(today, -1) ? " (ayer)" : ` (${saved.date})`;
   return json({
     ok: true,
-    mensaje: `Apuntado: −${eur(saved.amount)} · ${saved.description ?? saved.category} (${saved.category})${when}`,
+    mensaje: `Apuntado: −${eur(saved.amount)} · ${saved.description ?? saved.category} (${saved.category})${method === "Pluxee" ? " con Pluxee" : ""}${when}`,
     importe: Number(saved.amount),
     concepto: saved.description,
     categoria: saved.category,

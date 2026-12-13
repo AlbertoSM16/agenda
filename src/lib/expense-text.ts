@@ -54,10 +54,14 @@ export function guessCategory(text: string | null): string | null {
  * Saca importe, concepto y si era "ayer" de un texto dictado.
  * "Gasté 12,50 euros en gasolina" → { amount: 12.5, description: "Gasolina", yesterday: false }.
  */
-export function parseExpenseText(text: string): { amount: number | null; description: string | null; yesterday: boolean } {
+export function parseExpenseText(text: string): { amount: number | null; description: string | null; yesterday: boolean; method: string | null } {
   let t = ` ${text.trim()} `;
   const yesterday = /\sayer\s/i.test(t);
   t = t.replace(/\s(?:de\s+)?ayer\s/gi, " ");
+  // "con Pluxee", "con la tarjeta comedor" → se paga con la tarjeta comedor.
+  const PLUXEE_RE = /\s(?:(?:con|por)\s+)?(?:(?:la|el)\s+)?(?:pluxee|plux[ie]|tarjeta\s+(?:comedor|restaurante)|ticket\s+restaurante)(?=\s)/gi;
+  const method = PLUXEE_RE.test(t) ? "Pluxee" : null;
+  t = t.replace(PLUXEE_RE, " ");
 
   // El importe: el número que lleva "€"/"euros"; si ninguno lo lleva, el que tiene decimales; si no, el último
   // ("2 cervezas 6 euros" → 6; "cena 35" → 35). Los demás números se quedan en el concepto.
@@ -72,5 +76,5 @@ export function parseExpenseText(text: string): { amount: number | null; descrip
   for (let i = 0; i < 4; i++) t = t.replace(FILLER, "").replace(CONNECTOR, "").replace(TRAILING_CONNECTOR, "");
   t = t.replace(/^[\s.,;:-]+|[\s.,;:-]+$/g, "");
   const description = t ? t.charAt(0).toUpperCase() + t.slice(1) : null;
-  return { amount, description, yesterday };
+  return { amount, description, yesterday, method };
 }
