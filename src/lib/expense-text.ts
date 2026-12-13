@@ -4,8 +4,8 @@
 /** Palabras clave → categoría de gasto (las de EXPENSE_CATEGORIES). La primera que aparezca gana. */
 const KEYWORDS: [string, string[]][] = [
   ["Supermercado", ["mercadona", "lidl", "carrefour", "aldi", "alcampo", "eroski", "hipercor", "covirán", "coviran", "supermercado", "súper", "super", "compra", "frutería", "fruteria", "fruta"]],
-  ["Bares", ["bar", "bares", "cerveza", "cervezas", "caña", "cañas", "copa", "copas", "copera", "tapas", "vino", "discoteca"]],
-  ["Restaurantes", ["restaurante", "cena", "comida", "almuerzo", "desayuno", "café", "cafe", "churros", "pizza", "hamburguesa", "burger", "kebab", "sushi", "menú", "menu", "glovo", "just eat", "cookie"]],
+  ["Desayunos y comida para llevar", ["desayuno", "desayunos", "yuno", "café", "cafe", "tostada", "tostadas", "churros", "napolitana", "cookie", "para llevar", "kebab", "pizza", "hamburguesa", "burger", "sushi", "glovo", "just eat", "uber eats"]],
+  ["Bares y restaurantes", ["bar", "bares", "pub", "cerveza", "cervezas", "birra", "birras", "caña", "cañas", "copa", "copas", "copera", "tapas", "vino", "discoteca", "restaurante", "cena", "comida", "almuerzo", "menú", "menu"]],
   ["Transporte", ["gasolina", "gasoil", "gasóleo", "diesel", "diésel", "combustible", "parking", "aparcamiento", "metro", "bus", "autobús", "autobus", "alsa", "taxi", "uber", "cabify", "bolt", "tren", "renfe", "ave", "peaje", "itv", "taller"]],
   ["Deporte", ["gimnasio", "gym", "garmin", "suplementos", "suplementación", "suplementacion", "proteína", "proteina", "bici", "bicicleta", "carrera", "dorsal", "natación", "natacion", "piscina", "decathlon"]],
   ["Cuidado personal", ["barbería", "barberia", "peluquería", "peluqueria", "corte", "pelo"]],

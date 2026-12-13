@@ -590,7 +590,7 @@ function Budgets({ budgets, spent, editingId, back, daysLeft }: {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-3 lg:col-span-7">
           {rows.length === 0 ? (
-            <Empty>Ponle un límite a una categoría (por ejemplo, Restaurantes 150 €) y verás cuánto llevas y te avisaré al acercarte.</Empty>
+            <Empty>Ponle un límite a una categoría (por ejemplo, Bares y restaurantes 200 €) y verás cuánto llevas y te avisaré al acercarte.</Empty>
           ) : rows.map((b) => {
             const bar = b.pct >= 1 ? "bg-red-500" : b.pct >= 0.8 ? "bg-amber-500" : "bg-gray-900";
             const left = b.amount - b.spent;
