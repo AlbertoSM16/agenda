@@ -85,7 +85,7 @@ export const PRIORITIES: Record<Priority, { label: string; color: string; order:
 
 /** Categorías fijas de cada tipo de movimiento (en los formularios salen en un desplegable). */
 export const EXPENSE_CATEGORIES = [
-  "Vivienda", "Facturas", "Supermercado", "Restaurantes", "Bares", "Transporte", "Deporte", "Salud",
+  "Vivienda", "Facturas", "Supermercado", "Bares y restaurantes", "Desayunos y comida para llevar", "Transporte", "Deporte", "Salud",
   "Cuidado personal", "Ropa", "Ocio", "Viajes", "Tecnología", "Suscripciones", "Regalos", "Formación", "Compras", "Otros",
 ];
 export const INCOME_CATEGORIES = ["Nómina", "Fight Connect", "Devoluciones", "Regalos", "Ventas", "Intereses", "Otros"];
