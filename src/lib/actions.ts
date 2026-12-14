@@ -36,6 +36,33 @@ export async function login(fd: FormData) {
   redirect("/");
 }
 
+/**
+ * Cambia la contraseña del usuario. Comprueba antes la actual (entrando con ella) y que la nueva
+ * se haya escrito igual dos veces. El resultado va en ?clave=… para que la página lo muestre.
+ */
+export async function changePassword(fd: FormData) {
+  const current = (fd.get("current") as string) ?? "";
+  const next = (fd.get("password") as string) ?? "";
+  const repeat = (fd.get("repeat") as string) ?? "";
+  let result = "ok";
+  if (next.length < 8) result = "corta";
+  else if (next !== repeat) result = "distinta";
+  else if (next === current) result = "igual";
+  else {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    const email = data.user?.email;
+    if (!email) redirect("/login");
+    const check = await supabase.auth.signInWithPassword({ email, password: current });
+    if (check.error) result = "actual";
+    else {
+      const { error } = await supabase.auth.updateUser({ password: next });
+      if (error) result = error.code === "weak_password" ? "debil" : error.code === "same_password" ? "igual" : "error";
+    }
+  }
+  redirect(`/cuenta?clave=${result}`);
+}
+
 export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
