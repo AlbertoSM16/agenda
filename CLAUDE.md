@@ -74,7 +74,7 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
 - Clases base en `globals.css`: `.card .card-inner .input .label .btn .btn-primary .btn-sm .badge .chip .h2 .kpi-label .notice-ok .notice-error .check`. El botón principal es tinta (`btn-primary`), no de color.
 - **Monocromo**: el color solo aparece donde informa: verde = ingreso, rojo = gasto, azul (sky) = ahorro, violeta = inversión, y las insignias de deporte/tipo de vacaciones/prioridad (`types.ts`). Las secciones NO tienen color propio (`ACCENTS` en `ui.tsx` solo pinta un punto en los KPI semánticos).
 - Insignias claras del tipo `bg-X-50 text-X-700 border-X-200`. Cifras en `font-mono`, que es Inter con números tabulares (no hay fuente monoespaciada).
-- Menú: pestañas arriba (`Nav`) desde `md`, y en móvil barra inferior (`BottomNav`) con Resumen, Tareas, Finanzas, Entrenos y "Más" (Planes, Compras, Vacaciones, Avisos). Contenido centrado en `max-w-5xl`.
+- Menú: pestañas arriba (`Nav`) desde `md`, y en móvil barra inferior (`BottomNav`) con Resumen, Tareas, Finanzas, Entrenos y "Más" (Planes, Compras, Vacaciones, Avisos, Cuenta: cambiar contraseña con `changePassword`, que comprueba la actual antes de `updateUser`). Contenido centrado en `max-w-5xl`.
 - Gráficos hechos a mano (SVG/CSS): `Donut.tsx` (escala de grises) y barras con `style={{ height: % }}`. Sin librerías de gráficos.
 - Nuevas páginas: `<PageHeader title subtitle>` + `<Kpi>` + `<CardTitle href>`. Prueba también a 390 px de ancho.
 

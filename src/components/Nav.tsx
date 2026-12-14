@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bell, CheckSquare, Dumbbell, LayoutGrid, Luggage, MoreHorizontal, ShoppingCart, TreePalm, Wallet, type LucideIcon,
+  Bell, CheckSquare, Dumbbell, LayoutGrid, Luggage, MoreHorizontal, ShoppingCart, TreePalm, UserRound, Wallet, type LucideIcon,
 } from "lucide-react";
 
 type Counts = { tasks: number };
@@ -19,6 +19,7 @@ const LINKS: Item[] = [
   { href: "/compras", label: "Compras", icon: ShoppingCart },
   { href: "/vacaciones", label: "Vacaciones", icon: TreePalm },
   { href: "/avisos", label: "Avisos", icon: Bell },
+  { href: "/cuenta", label: "Cuenta", icon: UserRound },
 ];
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
