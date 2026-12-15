@@ -39,7 +39,7 @@ export default function Donut({
           })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[11px] text-gray-500">{centerLabel}</span>
+          <span className="text-2xs text-gray-500">{centerLabel}</span>
           <span className="font-mono text-lg font-semibold text-gray-900">{eur(total)}</span>
         </div>
       </div>
@@ -58,7 +58,7 @@ export default function Donut({
           return (
             <li key={label}>
               {hrefFor && label !== "Resto" ? (
-                <a href={hrefFor(label)} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 hover:bg-surface">{row}</a>
+                <a href={hrefFor(label)} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 hover:bg-surface max-md:min-h-11">{row}</a>
               ) : (
                 <div className="flex items-center justify-between gap-2 px-2 py-1">{row}</div>
               )}

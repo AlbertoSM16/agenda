@@ -4,8 +4,9 @@
 // la hoja enseña su contenido en su sitio (display: contents) y las pestañas no se ven.
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 
 const MOBILE = "(max-width: 767.98px)";
 
@@ -84,7 +85,7 @@ export function Sheet({ title, children, trigger, defaultOpen = false, closeHref
             <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-gray-200" />
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-semibold text-gray-900">{title}</h2>
-              <button type="button" onClick={close} aria-label="Cerrar" className="rounded-full bg-surface p-2 text-gray-500">
+              <button type="button" onClick={close} aria-label="Cerrar" className="rounded-full bg-surface p-3.5 text-gray-500">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -133,7 +134,7 @@ export function SectionTabs({ id, tabs, initial, children }: {
               type="button"
               onClick={() => select(t.id)}
               aria-current={active === t.id ? "page" : undefined}
-              className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-medium transition-all ${
+              className={`min-h-11 flex-1 rounded-lg px-1 py-1.5 text-xs font-medium transition-all ${
                 active === t.id ? "bg-white text-gray-900 shadow-minimal" : "text-gray-500"
               }`}
             >
@@ -144,5 +145,45 @@ export function SectionTabs({ id, tabs, initial, children }: {
       </nav>
       {children}
     </div>
+  );
+}
+
+/**
+ * Calendario del año: en el móvil se ve un solo mes en grande, con flechas; en el ordenador, los doce en cuadrícula.
+ * Al pasar de enero o diciembre va al año anterior o siguiente (`prevHref` / `nextHref`).
+ */
+export function MonthPager({ months, initial, current, todayHref, prevHref, nextHref }: {
+  months: { title: string; note?: string; content: React.ReactNode }[];
+  initial: number;
+  /** Índice del mes de hoy, o null si se está viendo otro año. */
+  current: number | null;
+  todayHref: string; prevHref: string; nextHref: string;
+}) {
+  const [active, setActive] = useState(initial);
+  const arrow = "btn w-11 shrink-0 px-0";
+  const left = <ChevronLeft className="h-5 w-5" aria-hidden />;
+  const right = <ChevronRight className="h-5 w-5" aria-hidden />;
+
+  return (
+    <>
+      <div className="mb-3 flex items-center gap-2 md:hidden">
+        {active > 0
+          ? <button type="button" onClick={() => setActive(active - 1)} className={arrow} aria-label="Mes anterior">{left}</button>
+          : <Link href={prevHref} scroll={false} className={arrow} aria-label="Mes anterior">{left}</Link>}
+        <p className="min-w-0 flex-1 text-center" aria-live="polite">
+          <span className="block text-base font-semibold text-gray-900">{months[active].title}</span>
+          {months[active].note && <span className="block text-xs text-teal-700">{months[active].note}</span>}
+        </p>
+        {active !== current && (current === null
+          ? <Link href={todayHref} scroll={false} className="btn shrink-0">Hoy</Link>
+          : <button type="button" onClick={() => setActive(current)} className="btn shrink-0">Hoy</button>)}
+        {active < 11
+          ? <button type="button" onClick={() => setActive(active + 1)} className={arrow} aria-label="Mes siguiente">{right}</button>
+          : <Link href={nextHref} scroll={false} className={arrow} aria-label="Mes siguiente">{right}</Link>}
+      </div>
+      <div className="gap-x-4 gap-y-6 md:grid md:grid-cols-3 lg:grid-cols-4">
+        {months.map((m, i) => <div key={m.title} className={i === active ? "" : "max-md:hidden"}>{m.content}</div>)}
+      </div>
+    </>
   );
 }

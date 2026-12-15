@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { LogOut } from "lucide-react";
+import AppFeedback from "@/components/AppFeedback";
 import Nav, { BottomNav } from "@/components/Nav";
 import { logout } from "@/lib/actions";
 import { fmtDate, todayISO } from "@/lib/format";
@@ -31,14 +33,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex shrink-0 items-center gap-2">
           <Nav counts={counts} />
           <form action={logout}>
-            <button className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-900" title={`Cerrar sesión (${email})`} aria-label="Cerrar sesión">
+            <button className="rounded-lg p-2 text-gray-400 max-md:-my-2 max-md:-mr-3 max-md:p-3.5 transition-colors hover:bg-gray-100 hover:text-gray-900" title={`Cerrar sesión (${email})`} aria-label="Cerrar sesión">
               <LogOut className="h-4 w-4" />
             </button>
           </form>
         </div>
       </header>
 
-      <main className="fade-in pt-5 sm:pt-10">{children}</main>
+      <main className="fade-in relative min-h-[70vh] pt-5 sm:pt-10">
+        {/* Antes que la página, para quitar la pantalla de carga justo cuando llega. */}
+        <Suspense><AppFeedback /></Suspense>
+        {children}
+      </main>
 
       <BottomNav counts={counts} />
     </div>

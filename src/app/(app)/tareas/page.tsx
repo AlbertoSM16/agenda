@@ -89,7 +89,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
                 <SubmitButton className="btn btn-sm">Sincronizar tareas</SubmitButton>
               </form>
               <form action={disconnectGoogle}>
-                <SubmitButton className="btn btn-sm text-red-600" confirmText="¿Desconectar Google Calendar? Los avisos ya creados en Google se quedarán allí.">
+                <SubmitButton className="btn btn-sm text-red-700" confirmText="¿Desconectar Google Calendar? Los avisos ya creados en Google se quedarán allí.">
                   Desconectar
                 </SubmitButton>
               </form>
@@ -118,8 +118,8 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
                       <input type="hidden" name="done" value={done ? "0" : "1"} />
                       <input type="hidden" name="back" value={back} />
                       <button
-                        className={`mt-0.5 flex h-5 w-5 items-center justify-center rounded border text-xs max-md:h-6 max-md:w-6 ${
-                          done ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 hover:bg-emerald-50"
+                        className={`tap mt-0.5 flex h-5 w-5 items-center justify-center rounded border text-xs max-md:h-6 max-md:w-6 ${
+                          done ? "border-emerald-700 bg-emerald-700 text-white" : "border-gray-300 hover:bg-emerald-50"
                         }`}
                         title={done ? "Marcar como pendiente" : "Marcar como hecha"}
                       >
@@ -147,7 +147,7 @@ export default async function TasksPage({ searchParams }: { searchParams: SP }) 
                     <div className="flex gap-1">
                       {!done && (
                         <a href={reminderUrl(t)} className="btn btn-sm" title="Crear en Recordatorios del iPhone" aria-label="Crear en Recordatorios del iPhone">
-                          <BellPlus className="h-3.5 w-3.5 text-sky-600" /><span className="hidden sm:inline">Recordatorio</span>
+                          <BellPlus className="h-3.5 w-3.5 text-sky-700" /><span className="hidden sm:inline">Recordatorio</span>
                         </a>
                       )}
                       <span className="flex gap-1 max-md:hidden">

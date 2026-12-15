@@ -126,9 +126,9 @@ export default async function ExercisesPage({ searchParams }: { searchParams: SP
                   <div className="flex h-40 items-end gap-1">
                     {recent.map((s) => (
                       <Link key={s.workoutId} href={`/entrenos/${s.workoutId}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${fmtDate(s.date)}: ${fmtNum(s.best, 1)} kg`}>
-                        <span className="text-[10px] text-gray-500">{fmtNum(s.best, 0)}</span>
+                        <span className="text-3xs text-gray-500">{fmtNum(s.best, 0)}</span>
                         <div className="w-full rounded-t bg-violet-500 hover:bg-violet-600" style={{ height: `${(s.best / maxBest) * 100}%` }} />
-                        <span className="text-[10px] text-gray-500">{fmtDate(s.date, { day: "numeric", month: "numeric" })}</span>
+                        <span className="text-3xs text-gray-500">{fmtDate(s.date, { day: "numeric", month: "numeric" })}</span>
                       </Link>
                     ))}
                   </div>

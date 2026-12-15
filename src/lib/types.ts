@@ -133,9 +133,9 @@ export interface FinanceBalances {
 }
 
 export const KINDS = {
-  gasto: { label: "Gasto", plural: "Gastos", sign: "−", color: "text-red-600" },
-  ingreso: { label: "Ingreso", plural: "Ingresos", sign: "+", color: "text-emerald-600" },
-  ahorro: { label: "Ahorro", plural: "Ahorro", sign: "→", color: "text-sky-600" },
+  gasto: { label: "Gasto", plural: "Gastos", sign: "−", color: "text-red-700" },
+  ingreso: { label: "Ingreso", plural: "Ingresos", sign: "+", color: "text-emerald-700" },
+  ahorro: { label: "Ahorro", plural: "Ahorro", sign: "→", color: "text-sky-700" },
   inversion: { label: "Inversión", plural: "Inversión", sign: "↗", color: "text-violet-600" },
 } as const;
 

@@ -95,9 +95,9 @@ export default async function ShoppingPage({ searchParams }: { searchParams: SP 
                       <form action={buyShoppingItem} className="flex flex-wrap items-center gap-2 rounded-lg bg-surface p-1">
                         <input type="hidden" name="id" value={i.id} />
                         <input type="hidden" name="back" value={back} />
-                        <input className="input w-24 py-1" name="price" type="text" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" placeholder="Precio" defaultValue={i.estimated_price ?? ""} aria-label="Precio pagado" />
-                        <label className="flex items-center gap-1 text-xs text-gray-700">
-                          <input type="checkbox" name="register" defaultChecked /> Apuntar gasto
+                        <input className="input w-24 py-1 max-md:min-h-11" name="price" type="text" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" placeholder="Precio" defaultValue={i.estimated_price ?? ""} aria-label="Precio pagado" />
+                        <label className="flex items-center gap-1 text-xs text-gray-700 max-md:min-h-11 max-md:gap-2">
+                          <input type="checkbox" name="register" defaultChecked className="max-md:h-5 max-md:w-5" /> Apuntar gasto
                         </label>
                         <SubmitButton className="btn btn-sm border-gray-900 text-emerald-700">✓ Comprado</SubmitButton>
                       </form>
@@ -208,8 +208,8 @@ function SuperList({ items, reminder, shortcutUrl, header, notice, error }: {
         <input type="hidden" name="done" value={done ? "0" : "1"} />
         <input type="hidden" name="back" value={back} />
         <button
-          className={`flex h-5 w-5 items-center justify-center rounded border text-xs max-md:h-6 max-md:w-6 ${
-            done ? "border-emerald-500 bg-emerald-500 text-white" : "border-gray-300 hover:border-gray-900"
+          className={`tap flex h-5 w-5 items-center justify-center rounded border text-xs max-md:h-6 max-md:w-6 ${
+            done ? "border-emerald-700 bg-emerald-700 text-white" : "border-gray-300 hover:border-gray-900"
           }`}
           title={done ? "Volver a la lista" : "Marcar como comprado"}
           aria-label={done ? `Volver a poner ${i.name} en la lista` : `Marcar ${i.name} como comprado`}
