@@ -1,24 +1,42 @@
-// Login en Garmin Connect (API NO oficial). Reproduce el flujo de la librería "garth":
-// SSO web → ticket → token OAuth1 (dura ~1 año) → token OAuth2 (se renueva con el OAuth1).
+// Login en Garmin Connect (API NO oficial). Mismo flujo que la librería "garminconnect" 0.3:
+// SSO web → ticket → token OAuth2 de diauth.garmin.com (dura ~1 día), que se renueva con su refresh_token
+// (dura ~30 días y cambia en cada renovación: hay que guardar siempre el último).
+// Las sesiones antiguas (flujo de "garth") llevan además un OAuth1; solo se usa como último recurso al renovar.
 // Sin dependencias: solo fetch y node:crypto, para poder usarlo también desde scripts/garmin-login.ts.
 import { createHmac, randomBytes } from "node:crypto";
 
 export type OAuth1Token = { oauth_token: string; oauth_token_secret: string; mfa_token?: string };
-export type OAuth2Token = { access_token: string; expires_in: number; expires_at: number; [k: string]: unknown };
-export type GarminTokens = { oauth1: OAuth1Token; oauth2: OAuth2Token };
+export type OAuth2Token = { access_token: string; refresh_token?: string; expires_in: number; expires_at: number; [k: string]: unknown };
+export type GarminTokens = {
+  /** Solo en sesiones antiguas (antes de diciembre de 2026). */
+  oauth1?: OAuth1Token;
+  oauth2: OAuth2Token;
+  /** Garmin nos ha frenado: no se le vuelve a pedir nada hasta `until` (segundos Unix). */
+  blocked?: { until: number; code: string; message: string };
+};
 export type MfaState = { cookies: Record<string, string>; csrf: string; referer: string };
 export type LoginResult = { status: "ok"; tokens: GarminTokens } | { status: "mfa"; state: MfaState };
 
 export class GarminError extends Error {
   code: string;
-  constructor(message: string, code = "error") {
+  /** Segundos que pide esperar Garmin (cabecera Retry-After), si lo dice. */
+  retryAfter: number | null;
+  constructor(message: string, code = "error", retryAfter: number | null = null) {
     super(message);
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
 const SSO = "https://sso.garmin.com/sso";
 const SSO_EMBED = `${SSO}/embed`;
+const DI_TOKEN_URL = "https://diauth.garmin.com/di-oauth2-service/oauth/token";
+const DI_TICKET_GRANT = "https://connectapi.garmin.com/di-oauth2-service/oauth/grant/service_ticket";
+const DI_CLIENT_IDS = [
+  "GARMIN_CONNECT_MOBILE_ANDROID_DI_2025Q2",
+  "GARMIN_CONNECT_MOBILE_ANDROID_DI_2024Q4",
+  "GARMIN_CONNECT_MOBILE_ANDROID_DI",
+];
 const OAUTH = "https://connectapi.garmin.com/oauth-service/oauth";
 const CONSUMER_URL = "https://thegarth.s3.amazonaws.com/oauth_consumer.json";
 export const API_UA = "GCM-iOS-5.7.2.1";
@@ -76,26 +94,42 @@ async function ssoFetch(jar: Jar, url: string, opts: { method?: string; body?: s
       body = undefined;
       continue;
     }
-    checkStatus(res.status);
+    checkLogin(res);
     return { text: await res.text(), url: current };
   }
   throw new GarminError("Demasiadas redirecciones en el login de Garmin");
 }
 
-function checkStatus(status: number) {
-  if (status === 429) {
+export function retryAfterOf(res: Response): number | null {
+  const s = Number(res.headers.get("retry-after"));
+  return Number.isFinite(s) && s > 0 ? s : null;
+}
+
+/** Errores al iniciar sesión (con email y contraseña). */
+function checkLogin(res: Response) {
+  if (res.status === 429) {
     throw new GarminError(
       "Garmin ha bloqueado temporalmente el inicio de sesión (429). Espera un rato o usa el plan B: npm run garmin:login en tu ordenador.",
       "rate_limited",
+      retryAfterOf(res),
     );
   }
-  if (status === 403) {
+  if (res.status === 403) {
     throw new GarminError(
       "Garmin ha rechazado la conexión desde este servidor (403). Usa el plan B: npm run garmin:login en tu ordenador.",
       "blocked",
     );
   }
-  if (status >= 400) throw new GarminError(`Garmin respondió con un error ${status}`);
+  if (res.status >= 400) throw new GarminError(`Garmin respondió con un error ${res.status}`);
+}
+
+/** Errores al renovar el acceso de una cuenta que ya está conectada. */
+function checkRenew(res: Response) {
+  if (res.status === 429) {
+    throw new GarminError("Garmin no deja renovar el acceso ahora mismo (429).", "rate_limited", retryAfterOf(res));
+  }
+  if (res.status === 403) throw new GarminError("Garmin ha rechazado la renovación desde este servidor (403).", "blocked");
+  if (res.status >= 400) throw new GarminError(`Garmin respondió con un error ${res.status} al renovar el acceso`);
 }
 
 const csrfOf = (html: string) => {
@@ -145,11 +179,95 @@ async function finishLogin(html: string): Promise<GarminTokens> {
   }
   const ticket = html.match(/embed\?ticket=([^"]+)"/)?.[1];
   if (!ticket) throw new GarminError("Garmin no devolvió el ticket de sesión");
-  const oauth1 = await getOAuth1(ticket);
-  return { oauth1, oauth2: await exchangeOAuth2(oauth1) };
+  return { oauth2: await exchangeTicket(ticket) };
 }
 
-// ---------- OAuth1 / OAuth2 ----------
+// ---------- OAuth2 (diauth.garmin.com) ----------
+
+function diPost(clientId: string, body: Record<string, string>) {
+  return fetch(DI_TOKEN_URL, {
+    method: "POST",
+    headers: {
+      "User-Agent": "GCM-Android-5.23",
+      "X-Garmin-User-Agent":
+        "com.garmin.android.apps.connectmobile/5.23; ; Google/sdk_gphone64_arm64/google; Android/33; Dalvik/2.1.0",
+      "X-Garmin-Paired-App-Version": "10861",
+      "X-Garmin-Client-Platform": "Android",
+      "X-App-Ver": "10861",
+      "X-Lang": "en",
+      "X-GCExperience": "GC5",
+      "Accept-Language": "en-US,en;q=0.9",
+      Accept: "application/json",
+      "Cache-Control": "no-cache",
+      "Content-Type": "application/x-www-form-urlencoded",
+      Authorization: `Basic ${Buffer.from(`${clientId}:`).toString("base64")}`,
+    },
+    body: qs({ ...body, client_id: clientId }),
+    cache: "no-store",
+  });
+}
+
+async function readToken(res: Response, previousRefresh?: string): Promise<OAuth2Token> {
+  const json = (await res.json()) as OAuth2Token;
+  if (!json.access_token) throw new GarminError("Garmin no devolvió el token OAuth2");
+  const refresh_token = json.refresh_token ?? previousRefresh;
+  return {
+    ...json,
+    ...(refresh_token ? { refresh_token } : {}),
+    expires_at: Math.floor(Date.now() / 1000) + Number(json.expires_in ?? 3600),
+  };
+}
+
+/** Cambia el ticket del login por el primer OAuth2. */
+async function exchangeTicket(ticket: string): Promise<OAuth2Token> {
+  let status = 0;
+  for (const clientId of DI_CLIENT_IDS) {
+    const res = await diPost(clientId, { grant_type: DI_TICKET_GRANT, service_ticket: ticket, service_url: SSO_EMBED });
+    if (res.ok) return readToken(res);
+    if (res.status === 429 || res.status === 403) checkLogin(res);
+    status = res.status;
+  }
+  throw new GarminError(`Garmin aceptó la contraseña, pero no dio acceso a los datos (${status}).`);
+}
+
+/** Cliente con el que se emitió el token (va dentro del JWT); hay que renovar con el mismo. */
+function clientIdOf(accessToken: string): string {
+  try {
+    const payload = JSON.parse(Buffer.from(accessToken.split(".")[1], "base64url").toString("utf8"));
+    if (typeof payload.client_id === "string" && payload.client_id) return payload.client_id;
+  } catch {
+    // Token sin formato JWT: se usa el cliente por defecto.
+  }
+  return DI_CLIENT_IDS[0];
+}
+
+async function refreshOAuth2(oauth2: OAuth2Token): Promise<OAuth2Token> {
+  if (!oauth2.refresh_token) throw new GarminError(EXPIRED, "expired");
+  const res = await diPost(clientIdOf(oauth2.access_token), { grant_type: "refresh_token", refresh_token: oauth2.refresh_token });
+  if (res.status === 400 || res.status === 401) throw new GarminError(EXPIRED, "expired");
+  checkRenew(res);
+  return readToken(res, oauth2.refresh_token);
+}
+
+const EXPIRED = "La sesión de Garmin ha caducado. Vuelve a conectar tu cuenta.";
+
+/** Renueva el acceso. Lanza GarminError "expired" si hay que volver a iniciar sesión. */
+export async function renewTokens(tokens: GarminTokens): Promise<GarminTokens> {
+  try {
+    return { ...tokens, oauth2: await refreshOAuth2(tokens.oauth2) };
+  } catch (err) {
+    if (!(err instanceof GarminError) || err.code !== "expired" || !tokens.oauth1) throw err;
+  }
+  // Sesión antigua que diauth no acepta: último intento por la vía vieja. Si tampoco, hay que reconectar.
+  try {
+    return { ...tokens, oauth2: await exchangeOAuth2(tokens.oauth1) };
+  } catch (err) {
+    if (err instanceof GarminError && (err.code === "rate_limited" || err.code === "blocked")) throw new GarminError(EXPIRED, "expired");
+    throw err;
+  }
+}
+
+// ---------- OAuth1 (sesiones antiguas) ----------
 
 type Consumer = { consumer_key: string; consumer_secret: string };
 let consumerCache: Consumer | null = null;
@@ -196,23 +314,8 @@ export function oauth1Header(
   return "OAuth " + Object.entries(oauth).map(([k, v]) => `${pct(k)}="${pct(v)}"`).join(", ");
 }
 
-async function getOAuth1(ticket: string): Promise<OAuth1Token> {
-  const consumer = await getConsumer();
-  const url = `${OAUTH}/preauthorized?${qs({ ticket, "login-url": SSO_EMBED, "accepts-mfa-tokens": "true" })}`;
-  const res = await fetch(url, {
-    headers: { "User-Agent": OAUTH_UA, Authorization: oauth1Header("GET", url, consumer) },
-    cache: "no-store",
-  });
-  checkStatus(res.status);
-  const p = new URLSearchParams(await res.text());
-  const oauth_token = p.get("oauth_token");
-  const oauth_token_secret = p.get("oauth_token_secret");
-  if (!oauth_token || !oauth_token_secret) throw new GarminError("Garmin no devolvió el token OAuth1");
-  return { oauth_token, oauth_token_secret, ...(p.get("mfa_token") ? { mfa_token: p.get("mfa_token")! } : {}) };
-}
-
-/** Obtiene un OAuth2 nuevo a partir del OAuth1 (sirve también para "renovar"). */
-export async function exchangeOAuth2(oauth1: OAuth1Token): Promise<OAuth2Token> {
+/** Vía antigua: OAuth2 nuevo a partir del OAuth1. Garmin suele responder 429 desde diciembre de 2026. */
+async function exchangeOAuth2(oauth1: OAuth1Token): Promise<OAuth2Token> {
   const consumer = await getConsumer();
   const url = `${OAUTH}/exchange/user/2.0`;
   const body: Record<string, string> = oauth1.mfa_token ? { mfa_token: oauth1.mfa_token } : {};
@@ -226,11 +329,7 @@ export async function exchangeOAuth2(oauth1: OAuth1Token): Promise<OAuth2Token> 
     body: qs(body),
     cache: "no-store",
   });
-  if (res.status === 401) {
-    throw new GarminError("La sesión de Garmin ha caducado. Vuelve a conectar tu cuenta.", "expired");
-  }
-  checkStatus(res.status);
-  const json = (await res.json()) as OAuth2Token;
-  if (!json.access_token) throw new GarminError("Garmin no devolvió el token OAuth2");
-  return { ...json, expires_at: Math.floor(Date.now() / 1000) + Number(json.expires_in ?? 3600) };
+  if (res.status === 401) throw new GarminError(EXPIRED, "expired");
+  checkRenew(res);
+  return readToken(res);
 }

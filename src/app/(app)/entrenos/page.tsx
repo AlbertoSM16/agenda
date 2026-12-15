@@ -122,7 +122,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
   };
   const notice =
     sp.garmin === "sincronizado" ? `Sincronización completada: ${sp.n ?? 0} entreno${sp.n === "1" ? "" : "s"} nuevo${sp.n === "1" ? "" : "s"}.`
-    : sp.garmin === "conectado" ? "Garmin conectado. Importando tus entrenos de los últimos 6 meses…"
+    : sp.garmin === "conectado" ? "Garmin conectado. Importando tus entrenos…"
     : sp.garmin === "desconectado" ? "Garmin desconectado."
     : sp.serie ? `Series de «${sp.serie}» guardadas en la sesión de hoy.`
     : null;

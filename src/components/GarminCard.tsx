@@ -24,34 +24,6 @@ export default function GarminCard({ status }: { status: GarminStatus }) {
     );
   }
 
-  if (status.connected) {
-    const stale = !status.lastSyncAt || Date.now() - new Date(status.lastSyncAt).getTime() > STALE_MS;
-    return (
-      <div className="card flex flex-wrap items-center gap-3 py-3">
-        <div className="text-sm">
-          ⌚ <b>Garmin conectado</b>{status.displayName ? ` · ${status.displayName}` : ""}
-          <p className="text-xs text-gray-500">
-            {status.lastSyncAt
-              ? `Última sincronización: ${new Date(status.lastSyncAt).toLocaleString("es-ES", { timeZone: process.env.NEXT_PUBLIC_TZ || "Europe/Madrid", dateStyle: "short", timeStyle: "short" })}`
-              : "Aún no se ha sincronizado"}
-            {status.lastError && <span className="text-red-600"> · Último error: {status.lastError}</span>}
-          </p>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {stale && <AutoSync />}
-          <form action={garminSyncNow}>
-            <SubmitButton className="btn btn-sm">🔄 Sincronizar ahora</SubmitButton>
-          </form>
-          <form action={garminDisconnect}>
-            <SubmitButton className="btn btn-sm text-red-600" confirmText="¿Desconectar Garmin? Los entrenos ya importados se mantienen.">
-              Desconectar
-            </SubmitButton>
-          </form>
-        </div>
-      </div>
-    );
-  }
-
   if (status.pendingMfa) {
     return (
       <form action={garminVerifyMfa} className="card flex flex-col gap-3">
@@ -66,9 +38,52 @@ export default function GarminCard({ status }: { status: GarminStatus }) {
     );
   }
 
+  if (status.connected) {
+    const stale = !status.lastSyncAt || Date.now() - new Date(status.lastSyncAt).getTime() > STALE_MS;
+    return (
+      <div className="card flex flex-wrap items-center gap-3 py-3">
+        <div className="text-sm">
+          ⌚ <b>Garmin conectado</b>{status.displayName ? ` · ${status.displayName}` : ""}
+          <p className="text-xs text-gray-500">
+            {status.lastSyncAt
+              ? `${status.lastError ? "Último intento" : "Última sincronización"}: ${new Date(status.lastSyncAt).toLocaleString("es-ES", { timeZone: process.env.NEXT_PUBLIC_TZ || "Europe/Madrid", dateStyle: "short", timeStyle: "short" })}`
+              : "Aún no se ha sincronizado"}
+            {status.lastError && <span className="text-red-600"> · {status.lastError}</span>}
+          </p>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {stale && <AutoSync />}
+          <form action={garminSyncNow}>
+            <SubmitButton className="btn btn-sm">🔄 Sincronizar ahora</SubmitButton>
+          </form>
+          <form action={garminDisconnect}>
+            <SubmitButton className="btn btn-sm text-red-600" confirmText="¿Desconectar Garmin? Los entrenos ya importados se mantienen.">
+              Desconectar
+            </SubmitButton>
+          </form>
+        </div>
+        {status.lastError && (
+          <details className="w-full border-t border-gray-200 pt-3 text-sm">
+            <summary className="cursor-pointer text-xs text-gray-600">Volver a conectar (no se pierde ningún entreno)</summary>
+            <div className="mt-3"><ConnectForms /></div>
+          </details>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="card space-y-3">
       <h2 className="h2">⌚ Conectar con Garmin Connect</h2>
+      <ConnectForms />
+    </div>
+  );
+}
+
+/** Email y contraseña, o plan B (pegar tokens). Sirve para conectar y para volver a conectar sin desconectar antes. */
+function ConnectForms() {
+  return (
+    <div className="space-y-3">
       <p className="text-xs text-gray-500">
         Se usa la API no oficial de Garmin. Tu contraseña solo se usa una vez para obtener un acceso (token) que se guarda
         cifrado; la contraseña no se guarda.

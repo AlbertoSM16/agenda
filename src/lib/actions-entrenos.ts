@@ -29,6 +29,7 @@ async function saveTokens(supabase: Supabase, userId: string, tokens: GarminToke
     display_name: await profileName(tokens),
     mfa_state_enc: null,
     mfa_expires_at: null,
+    last_sync_at: null, // así <AutoSync /> importa nada más conectar
     last_error: null,
   });
   if (error) throw new Error(error.message);
