@@ -42,7 +42,7 @@ export default function Nav({ counts }: { counts: Counts }) {
             }`}
           >
             {label}
-            {count > 0 && <span className="rounded bg-gray-900 px-1 font-mono text-[10px] leading-4 text-white">{count}</span>}
+            {count > 0 && <span className="rounded bg-gray-900 px-1 font-mono text-3xs leading-4 text-white">{count}</span>}
           </Link>
         );
       })}
@@ -59,7 +59,7 @@ export function BottomNav({ counts }: { counts: Counts }) {
   const extraActive = extra.some((l) => isActive(path, l.href));
 
   const cell = (active: boolean) =>
-    `flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors ${active ? "text-gray-900" : "text-gray-400"}`;
+    `flex flex-1 flex-col items-center gap-1 py-2.5 text-3xs font-medium transition-colors ${active ? "text-gray-900" : "text-gray-400"}`;
 
   return (
     <>
@@ -72,7 +72,7 @@ export function BottomNav({ counts }: { counts: Counts }) {
               <Link key={href} href={href}
                 className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium ${isActive(path, href) ? "bg-surface text-gray-900" : "text-gray-600"}`}>
                 <span className="flex items-center gap-3"><Icon className="h-4 w-4" aria-hidden />{label}</span>
-                {count > 0 && <span className="rounded bg-gray-900 px-1.5 font-mono text-[11px] text-white">{count}</span>}
+                {count > 0 && <span className="rounded bg-gray-900 px-1.5 font-mono text-2xs text-white">{count}</span>}
               </Link>
             );
           })}

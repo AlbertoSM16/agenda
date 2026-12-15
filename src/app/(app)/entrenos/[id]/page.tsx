@@ -73,7 +73,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pa
       <div className="flex flex-wrap items-start gap-3">
         <span className={`flex h-12 w-12 items-center justify-center rounded-full text-2xl ${sport.badge}`}>{sport.icon}</span>
         <div className="flex-1">
-          <Link href="/entrenos" className="text-xs text-gray-600">← Entrenos</Link>
+          <Link href="/entrenos" className="tap text-xs text-gray-600">← Entrenos</Link>
           <h1 className="text-2xl font-bold">{w.title}</h1>
           <p className="text-sm text-gray-500">
             {(() => { const t = fmtDate(w.started_at, { weekday: "long", day: "numeric", month: "long", year: "numeric" }); return t.charAt(0).toUpperCase() + t.slice(1); })()} · {fmtTime(w.started_at)} · {sport.label}
@@ -188,7 +188,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pa
                   <input className="input py-1" name={`reps_${i}`} type="number" min="0" step="1" inputMode="numeric" defaultValue={r.reps ?? ""} />
                   <input className="input py-1" name={`kg_${i}`} type="text" inputMode="decimal" pattern="[0-9]+([.,][0-9]+)?" defaultValue={r.kg ?? ""} />
                   <span className="hidden text-xs text-gray-500 sm:block">{est ? `${fmtNum(est, 1)} kg` : ""}</span>
-                  <input type="checkbox" name={`warm_${i}`} defaultChecked={r.warm} className="h-4 w-4" title="Serie de calentamiento" />
+                  <input type="checkbox" name={`warm_${i}`} defaultChecked={r.warm} className="h-4 w-4 max-md:h-6 max-md:w-6" title="Serie de calentamiento" />
                 </div>
               );
             })}
@@ -202,7 +202,7 @@ export default async function WorkoutPage({ params, searchParams }: { params: Pa
       )}
       {!showSets && (
         <p className="text-center text-xs text-gray-500">
-          ¿Hiciste también fuerza? <Link href={`/entrenos/${w.id}?filas=6`} className="text-gray-600 underline">Añadir series</Link>
+          ¿Hiciste también fuerza? <Link href={`/entrenos/${w.id}?filas=6`} className="tap text-gray-600 underline">Añadir series</Link>
         </p>
       )}
     </div>

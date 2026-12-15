@@ -156,7 +156,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
       <PageHeader title="Gastos e ingresos">
         <Link href={`/finanzas?month=${addMonths(ym, -1)}`} className="btn" aria-label="Nómina anterior"><ChevronLeft className="h-4 w-4" /></Link>
         <span className="min-w-36 rounded-xl border border-gray-200 bg-surface px-3 py-1.5 text-center leading-tight" title="Periodo de nómina a nómina">
-          <span className="block text-[10px] text-gray-500">Nómina de {monthLabel(ym)}</span>
+          <span className="block text-3xs text-gray-500">Nómina de {monthLabel(ym)}</span>
           <span className="block font-mono text-xs font-medium text-gray-900">{periodLabel(cur)}</span>
         </span>
         <Link href={`/finanzas?month=${addMonths(ym, 1)}`} className="btn" aria-label="Nómina siguiente"><ChevronRight className="h-4 w-4" /></Link>
@@ -165,15 +165,15 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
       <SectionTabs id="finanzas" tabs={VISTAS} initial={vista}>
       <div data-panel="resumen" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <div className="col-span-2 lg:col-span-1 [&>*]:h-full">
-          <Kpi label="Disponible" icon={<Wallet />} value={<span className={available >= 0 ? "" : "text-red-600"}>{eur(available)}</span>}
+          <Kpi label="Disponible" icon={<Wallet />} value={<span className={available >= 0 ? "" : "text-red-700"}>{eur(available)}</span>}
             hint="Neto del periodo" />
         </div>
-        <Kpi label="Ingresos" accent="emerald" icon={<ArrowUpRight className="h-4 w-4" />} value={<span className="text-emerald-600">{eur(income)}</span>} />
-        <Kpi label="Gastos" accent="rose" icon={<ArrowDownRight className="h-4 w-4" />} value={<span className="text-red-600">{eur(expense)}</span>}
+        <Kpi label="Ingresos" accent="emerald" icon={<ArrowUpRight className="h-4 w-4" />} value={<span className="text-emerald-700">{eur(income)}</span>} />
+        <Kpi label="Gastos" accent="rose" icon={<ArrowDownRight className="h-4 w-4" />} value={<span className="text-red-700">{eur(expense)}</span>}
           hint={fromSavings > 0 || pluxee > 0
             ? [fromSavings > 0 && `${eur(fromSavings)} del ahorro`, pluxee > 0 && `${eur(pluxee)} con Pluxee`].filter(Boolean).join(" · ")
             : `Media diaria ${eur(expense / Math.max(daysElapsed, 1))}`} />
-        <Kpi label="Ahorrado" accent="sky" icon={<PiggyBank className="h-4 w-4" />} value={<span className="text-sky-600">{eur(savings)}</span>}
+        <Kpi label="Ahorrado" accent="sky" icon={<PiggyBank className="h-4 w-4" />} value={<span className="text-sky-700">{eur(savings)}</span>}
           extra={income > 0 ? `${Math.round((savings / income) * 100)}% ingresos` : undefined}
           hint={fromSavings > 0 ? `−${eur(fromSavings)} en gastos` : undefined} />
         <Kpi label="Invertido" accent="violet" icon={<LineChart className="h-4 w-4" />} value={<span className="text-violet-600">{eur(invested)}</span>}
@@ -194,10 +194,10 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
         </CardTitle>
         {bal.current ? (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Balance label="En cuenta" icon={<Wallet className="h-4 w-4 text-emerald-600" />} value={bal.current.cash} color={bal.current.cash >= 0 ? "text-gray-900" : "text-red-600"} />
-            <Balance label="Ahorrado" icon={<PiggyBank className="h-4 w-4 text-sky-600" />} value={bal.current.savings} color="text-sky-600" />
+            <Balance label="En cuenta" icon={<Wallet className="h-4 w-4 text-emerald-700" />} value={bal.current.cash} color={bal.current.cash >= 0 ? "text-gray-900" : "text-red-700"} />
+            <Balance label="Ahorrado" icon={<PiggyBank className="h-4 w-4 text-sky-700" />} value={bal.current.savings} color="text-sky-700" />
             <Balance label="Invertido" icon={<LineChart className="h-4 w-4 text-violet-600" />} value={bal.current.investment} color="text-violet-600" />
-            <Balance label="Patrimonio total" icon={<Landmark className="h-4 w-4 text-emerald-600" />} value={bal.current.total} color="text-emerald-600" />
+            <Balance label="Patrimonio total" icon={<Landmark className="h-4 w-4 text-emerald-700" />} value={bal.current.total} color="text-emerald-700" />
           </div>
         ) : (
           <p className="notice-ok">Fija tus saldos de partida (lo que tienes hoy en el banco, ahorrado e invertido) y la app los irá actualizando con cada movimiento.</p>
@@ -264,7 +264,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
           <label className="hidden cursor-pointer items-start gap-3 rounded-xl border border-gray-200 bg-surface p-3 group-has-[[name=kind][value=gasto]:checked]:flex">
             <input type="checkbox" name="from_savings" defaultChecked={!!editing?.from_savings} className="check mt-0.5" />
             <span className="text-sm">
-              <span className="flex items-center gap-1.5 font-medium text-gray-900"><PiggyBank className="h-4 w-4 text-sky-600" /> Pagado con lo ahorrado</span>
+              <span className="flex items-center gap-1.5 font-medium text-gray-900"><PiggyBank className="h-4 w-4 text-sky-700" /> Pagado con lo ahorrado</span>
               <span className="mt-0.5 block text-xs text-gray-500">Cuenta como gasto, pero se descuenta de lo ahorrado y no de la cuenta. Para regalos, viajes…</span>
             </span>
           </label>
@@ -327,7 +327,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
 
       <section id="fijos" data-panel="fijos" className="card">
         <CardTitle title="Movimientos fijos mensuales" accent="emerald">
-          {fixedTotal > 0 && <span className="font-mono text-xs text-red-600">−{eur(fixedTotal)}/mes</span>}
+          {fixedTotal > 0 && <span className="font-mono text-xs text-red-700">−{eur(fixedTotal)}/mes</span>}
         </CardTitle>
         <p className="-mt-2 mb-4 text-xs text-gray-500">Se apuntan solos en el historial el día de cobro de cada mes. Si borras uno de esos movimientos, no se vuelve a crear. También sirven para aportaciones fijas a ahorro o inversión (no cuentan como gasto).</p>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -339,7 +339,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                 <div key={r.id} className="card-inner flex items-center gap-3 rounded-xl border border-gray-200 p-3">
                   {/* En el móvil, tocar la fila abre la edición; en el ordenador están los botones. */}
                   <Link href={inVista("fijos", `${back}&fijo=${r.id}`)} scroll={false} className="flex min-w-0 flex-1 items-center gap-3 md:pointer-events-none">
-                    <Repeat className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <Repeat className="h-4 w-4 shrink-0 text-emerald-700" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-gray-900">{r.description}</p>
                       <p className="truncate text-xs text-gray-400">
@@ -416,7 +416,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
 
       <section data-panel="resumen" className="card">
         <CardTitle title="Evolución de las últimas 6 nóminas" accent="emerald">
-          <span className="flex flex-wrap gap-3 text-[11px] text-gray-500">
+          <span className="flex flex-wrap gap-3 text-2xs text-gray-500">
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-400" />Ingresos</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-red-400" />Gastos</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-sky-400" />Ahorro</span>
@@ -434,7 +434,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                   <div className="w-1/5 rounded-t bg-sky-500" style={{ height: `${(e.ahorro / maxEvo) * 100}%` }} title={`Ahorro ${eur(e.ahorro)}`} />
                   <div className="w-1/5 rounded-t bg-violet-500" style={{ height: `${(e.inversion / maxEvo) * 100}%` }} title={`Inversión ${eur(e.inversion)}`} />
                 </div>
-                <span className={`text-center font-mono text-[10px] capitalize ${m === ym ? "text-gray-900" : "text-gray-500"}`}>
+                <span className={`text-center font-mono text-3xs capitalize ${m === ym ? "text-gray-900" : "text-gray-500"}`}>
                   {fmtDate(`${m}-01`, { month: "short" })}
                 </span>
               </Link>
@@ -467,8 +467,8 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                 <Link href={inVista("movimientos", `${back}&edit=${t.id}`)} scroll={false} className="flex items-center gap-3 rounded-lg px-1 py-3 active:bg-surface">
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 truncate text-sm font-medium text-gray-900">
-                      {t.recurring_id && <Repeat className="h-3 w-3 shrink-0 text-emerald-600" aria-label="Gasto fijo" />}
-                      {t.from_savings && <PiggyBank className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-label="Pagado con lo ahorrado" />}
+                      {t.recurring_id && <Repeat className="h-3 w-3 shrink-0 text-emerald-700" aria-label="Gasto fijo" />}
+                      {t.from_savings && <PiggyBank className="h-3.5 w-3.5 shrink-0 text-sky-700" aria-label="Pagado con lo ahorrado" />}
                       <span className="truncate">{t.description || t.category}</span>
                     </p>
                     <p className="truncate text-xs text-gray-500">
@@ -484,7 +484,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
           <div className="-mx-2 overflow-x-auto max-md:hidden">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-gray-200 font-mono text-[11px] uppercase text-gray-500">
+                <tr className="border-b border-gray-200 font-mono text-2xs uppercase text-gray-500">
                   <th className="px-2 py-3">Fecha</th>
                   <th className="px-2 py-3">Concepto</th>
                   <th className="hidden px-2 py-3 sm:table-cell">Categoría</th>
@@ -499,8 +499,8 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                     <td className="whitespace-nowrap px-2 py-3 font-mono text-xs capitalize text-gray-500">{fmtDate(t.date, { day: "2-digit", month: "short" })}</td>
                     <td className="px-2 py-3">
                       <p className="flex items-center gap-1.5 font-medium text-gray-900">
-                        {t.recurring_id && <Repeat className="h-3 w-3 shrink-0 text-emerald-600" aria-label="Gasto fijo" />}
-                        {t.from_savings && <PiggyBank className="h-3.5 w-3.5 shrink-0 text-sky-600" aria-label="Pagado con lo ahorrado" />}
+                        {t.recurring_id && <Repeat className="h-3 w-3 shrink-0 text-emerald-700" aria-label="Gasto fijo" />}
+                        {t.from_savings && <PiggyBank className="h-3.5 w-3.5 shrink-0 text-sky-700" aria-label="Pagado con lo ahorrado" />}
                         {t.description || t.category}
                       </p>
                       <p className="text-xs text-gray-400 sm:hidden">{t.category}</p>
@@ -509,7 +509,7 @@ export default async function FinancePage({ searchParams }: { searchParams: SP }
                     <td className="hidden px-2 py-3 sm:table-cell">
                       <Link href={`${base}&cat=${encodeURIComponent(t.category)}&vista=movimientos`} className="rounded-md border border-gray-200 bg-gray-100 px-2.5 py-0.5 text-xs text-gray-700 hover:text-gray-900">{t.category}</Link>
                     </td>
-                    <td className={`hidden px-2 py-3 font-mono text-xs md:table-cell ${KINDS[t.kind].color}`}>{KINDS[t.kind].label}{t.from_savings && <span className="block text-[10px] text-sky-600">con ahorro{t.plan_id && planName.has(t.plan_id) && ` · ${planName.get(t.plan_id)}`}</span>}</td>
+                    <td className={`hidden px-2 py-3 font-mono text-xs md:table-cell ${KINDS[t.kind].color}`}>{KINDS[t.kind].label}{t.from_savings && <span className="block text-3xs text-sky-700">con ahorro{t.plan_id && planName.has(t.plan_id) && ` · ${planName.get(t.plan_id)}`}</span>}</td>
                     <td className={`whitespace-nowrap px-2 py-3 text-right font-mono font-semibold ${KINDS[t.kind].color}`}>{KINDS[t.kind].sign}{eur(t.amount)}</td>
                     <td className="px-2 py-3">
                       <div className="flex justify-end gap-1">
@@ -613,13 +613,13 @@ function Budgets({ budgets, spent, editingId, back, daysLeft }: {
                 <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
                   <span className="truncate font-medium text-gray-900">{b.category}</span>
                   <span className="shrink-0 font-mono text-xs text-gray-500">
-                    <span className={b.pct >= 1 ? "font-semibold text-red-600" : "text-gray-900"}>{eur(b.spent)}</span> de {eur(b.amount)}
+                    <span className={b.pct >= 1 ? "font-semibold text-red-700" : "text-gray-900"}>{eur(b.spent)}</span> de {eur(b.amount)}
                   </span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-gray-100">
                   <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.min(100, Math.round(b.pct * 100))}%` }} />
                 </div>
-                <p className={`mt-1 text-[11px] ${b.pct >= 1 ? "text-red-600" : b.pct >= 0.8 ? "text-amber-700" : "text-gray-500"}`}>
+                <p className={`mt-1 text-2xs ${b.pct >= 1 ? "text-red-700" : b.pct >= 0.8 ? "text-amber-700" : "text-gray-500"}`}>
                   {left >= 0 ? `Quedan ${eur(left)} · ${Math.round(b.pct * 100)} %` : `Te has pasado ${eur(-left)}`}
                 </p>
               </Link>

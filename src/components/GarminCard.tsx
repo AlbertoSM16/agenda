@@ -48,7 +48,7 @@ export default function GarminCard({ status }: { status: GarminStatus }) {
             {status.lastSyncAt
               ? `${status.lastError ? "Último intento" : "Última sincronización"}: ${new Date(status.lastSyncAt).toLocaleString("es-ES", { timeZone: process.env.NEXT_PUBLIC_TZ || "Europe/Madrid", dateStyle: "short", timeStyle: "short" })}`
               : "Aún no se ha sincronizado"}
-            {status.lastError && <span className="text-red-600"> · {status.lastError}</span>}
+            {status.lastError && <span className="text-red-700"> · {status.lastError}</span>}
           </p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -57,7 +57,7 @@ export default function GarminCard({ status }: { status: GarminStatus }) {
             <SubmitButton className="btn btn-sm">🔄 Sincronizar ahora</SubmitButton>
           </form>
           <form action={garminDisconnect}>
-            <SubmitButton className="btn btn-sm text-red-600" confirmText="¿Desconectar Garmin? Los entrenos ya importados se mantienen.">
+            <SubmitButton className="btn btn-sm text-red-700" confirmText="¿Desconectar Garmin? Los entrenos ya importados se mantienen.">
               Desconectar
             </SubmitButton>
           </form>

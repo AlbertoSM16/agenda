@@ -1,7 +1,25 @@
-// Service worker de Mi Agenda: solo muestra los avisos (Web Push). No guarda nada en caché.
+// Service worker de Mi Agenda: muestra los avisos (Web Push) y, sin conexión, una página que lo explica.
+// Lo único que guarda en el móvil es esa página (offline.html): nunca tus datos.
 
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+const CACHE = "agenda-v1"; // súbelo si cambias offline.html
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE).then((c) => c.add(new Request("/offline.html", { cache: "reload" }))));
+});
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  ),
+);
+
+// Solo al abrir o recargar una página. Todo lo demás va directo a la red, como si este fichero no existiera.
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate") return;
+  event.respondWith(fetch(event.request).catch(() => caches.match("/offline.html").then((r) => r || Response.error())));
+});
 
 self.addEventListener("push", (event) => {
   let data = {};

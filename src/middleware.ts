@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Rutas sin sesión: las de los Atajos y la tarea programada se protegen solas (con su propia clave);
 // el manifest y el service worker los pide el iPhone y no llevan datos.
-const PUBLIC_PATHS = ["/api/compras/lista", "/api/finanzas/gasto", "/api/cron", "/manifest.webmanifest", "/sw.js"];
+const PUBLIC_PATHS = ["/api/compras/lista", "/api/finanzas/gasto", "/api/cron", "/manifest.webmanifest", "/sw.js", "/offline.html"];
 
 export async function middleware(request: NextRequest) {
   if (PUBLIC_PATHS.includes(request.nextUrl.pathname)) return NextResponse.next();

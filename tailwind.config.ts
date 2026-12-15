@@ -9,6 +9,12 @@ export default {
         // Las cifras van en Inter con números tabulares (ver .font-mono en globals.css).
         mono: ["var(--font-inter)", "-apple-system", "system-ui", "sans-serif"],
       },
+      // Los textos pequeños crecen en el móvil (los valores están en globals.css). Usa text-3xs / text-2xs, no text-[10px].
+      fontSize: {
+        "3xs": "var(--fs-3xs)",
+        "2xs": "var(--fs-2xs)",
+        xs: ["var(--fs-xs)", { lineHeight: "var(--lh-xs)" }],
+      },
       colors: {
         surface: "#F4F5F7",
         // Grises más oscuros que los de Tailwind para dar más contraste: los textos secundarios

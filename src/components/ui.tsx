@@ -38,7 +38,8 @@ export function Tabs({ items }: { items: { href: string; label: React.ReactNode;
         <Link
           key={t.href}
           href={t.href}
-          className={`whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition-all ${
+          aria-current={t.active ? "true" : undefined}
+          className={`flex items-center whitespace-nowrap rounded-lg px-3 py-1.5 font-medium max-md:min-h-11 transition-all ${
             t.active ? "bg-white text-gray-900 shadow-minimal" : "text-gray-500 hover:text-gray-900"
           }`}
         >
@@ -73,14 +74,14 @@ export function Kpi({
   const body = (
     <>
       <div className="mb-1 flex items-center justify-between gap-2 sm:mb-2">
-        <span className="truncate text-xs text-gray-500 sm:text-sm">{label}</span>
+        <span className="truncate text-xs text-gray-500 max-md:whitespace-normal sm:text-sm">{label}</span>
         {a.dot ? <span className={`h-2 w-2 shrink-0 rounded-full ${a.dot}`} /> : icon && <span className="shrink-0 text-gray-400 [&>svg]:h-4 [&>svg]:w-4">{icon}</span>}
       </div>
       <div className="flex flex-wrap items-baseline gap-2">
         <span className="font-mono text-lg font-semibold tracking-tight text-gray-900 sm:text-[1.7rem]">{value}</span>
-        {extra && <span className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] ${a.pill}`}>{extra}</span>}
+        {extra && <span className={`rounded-md px-1.5 py-0.5 font-mono text-2xs ${a.pill}`}>{extra}</span>}
       </div>
-      {hint && <p className="mt-1 truncate text-[11px] text-gray-500 sm:mt-2 sm:text-xs">{hint}</p>}
+      {hint && <p className="mt-1 truncate max-md:line-clamp-2 max-md:whitespace-normal text-2xs text-gray-500 sm:mt-2 sm:text-xs">{hint}</p>}
     </>
   );
   const cls = "block rounded-2xl border border-gray-200 bg-surface p-3.5 transition-colors sm:p-5";
@@ -96,7 +97,7 @@ export function CardTitle({ title, href, linkLabel = "Ver todo", children }: {
       <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
       {children}
       {href && (
-        <Link href={href} className="flex shrink-0 items-center gap-1 text-xs text-gray-500 transition-colors hover:text-gray-900">
+        <Link href={href} className="tap flex shrink-0 items-center gap-1 text-xs text-gray-500 transition-colors hover:text-gray-900">
           {linkLabel} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       )}

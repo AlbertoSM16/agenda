@@ -38,7 +38,10 @@ src/lib/db.ts                     dbError(): convierte errores de Supabase en un
 src/lib/google.ts                 Google Calendar (OAuth + avisos de las tareas)
 src/lib/garmin/                   cliente NO oficial de Garmin Connect (sso, api, sync, map, crypto)
 src/components/ui.tsx             PageHeader, Kpi, CardTitle, Tabs, Field, Empty, DbError, ACCENTS
-src/components/mobile.tsx         Sheet (hoja inferior + botón +) y SectionTabs (pestañas del móvil)
+src/components/mobile.tsx         Sheet (hoja inferior + botón +), SectionTabs (pestañas) y MonthPager (calendario mes a mes) del móvil
+src/components/AppFeedback.tsx    pantalla y barra de carga, aviso sin conexión y registro de public/sw.js
+src/components/ErrorScreen.tsx    pantalla de error con "Reintentar" (la usan los error.tsx)
+public/offline.html               lo que se ve al abrir la app sin conexión (lo guarda public/sw.js)
 supabase/migrations/000N_*.sql    esquema; se ejecutan A MANO en el SQL Editor de Supabase, en orden
 scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido del tsconfig
 ```
@@ -86,6 +89,10 @@ scripts/garmin-login.ts           se ejecuta con Node (strip-types); excluido de
   - `<SectionTabs id tabs initial>`: pestañas solo en el móvil. Cada bloque lleva `data-panel="pestaña"`; los que no lo llevan se ven siempre. La pestaña va en `?vista=` y se copia sola a los campos `back`. Los enlaces que deban caer en otra pestaña llevan `&vista=…`.
   - En las listas del móvil se toca la fila para editar; los botones Editar/Borrar por fila solo se ven en el ordenador.
 - Formularios dentro de hoja: quita el aspecto de tarjeta en el móvil (`max-md:border-0 max-md:p-0 max-md:shadow-none`) y oculta su título (`max-md:hidden`), porque ya lo pone la hoja.
+- **Legibilidad y toque**: en el móvil ningún texto baja de 12 px. Usa `text-3xs` / `text-2xs` / `text-xs` (crecen solos en el móvil, ver `--fs-*` en `globals.css`), **no** `text-[10px]`. Lo que se toca mide al menos 44 px: `.btn` ya lo hace; en enlaces y casillas pequeños añade `.tap`, que agranda la zona sin cambiar el dibujo.
+- Verde, rojo y azul de texto: tono **700** (el 600 no llega al contraste AA sobre `bg-surface`).
+- **No añadas `loading.tsx`**: con Next 15.5, los enlaces que solo cambian `?parámetros` (otra nómina, otro año) se quedaban colgados. La pantalla de carga la pone `AppFeedback`.
+- Sin conexión, `AppFeedback` no deja enviar formularios (para no perder lo escrito). `sw.js` solo guarda `offline.html`, nunca datos; si cambias ese fichero, sube `CACHE`.
 - `.input` mide 16 px en el móvil para que el iPhone no haga zoom al tocar un campo.
 - App instalable: `src/app/manifest.ts`, iconos en `public/icons/` y `src/app/apple-icon.png` (regenerables con Inter SemiBold, "MA" blanco sobre tinta). `/manifest.webmanifest` está en `PUBLIC_PATHS` del middleware. `viewportFit: "cover"`: usa `env(safe-area-inset-*)` en lo que vaya pegado a los bordes.
 - Pestañas: Finanzas (Resumen / Movimientos / Fijos / Saldos), Entrenos (Semana / Historial / Garmin), Vacaciones (Calendario / Periodos y cupo). Tareas, Planes, Compras (Deseos) y Vacaciones abren su formulario con el botón +.

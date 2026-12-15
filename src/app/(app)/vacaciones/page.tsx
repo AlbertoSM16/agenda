@@ -9,12 +9,12 @@ import { saveVacation, saveVacationAllowance } from "@/lib/actions";
 import { CardTitle, DbError, Empty, Field, Kpi, PageHeader } from "@/components/ui";
 import SubmitButton from "@/components/SubmitButton";
 import DeleteButton from "@/components/DeleteButton";
-import { SectionTabs, Sheet } from "@/components/mobile";
+import { MonthPager, SectionTabs, Sheet } from "@/components/mobile";
 
 const LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
 const FORM_ID = "vacacion-form";
 
-type SP = Promise<{ year?: string; edit?: string; desde?: string; hasta?: string; nuevo?: string; vista?: string }>;
+type SP = Promise<{ year?: string; edit?: string; desde?: string; hasta?: string; nuevo?: string; vista?: string; mes?: string }>;
 
 /** Apartados de Vacaciones en el móvil (en el ordenador se ve todo junto). */
 const VISTAS = [
@@ -66,6 +66,13 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
   const base = `/vacaciones?year=${year}`;
   const vista = VISTAS.some((v) => v.id === sp.vista) ? sp.vista! : "calendario";
 
+  // Mes que se ve en el móvil: el pedido, el de la selección, el del periodo que editas o el de hoy.
+  const currentMonth = today.startsWith(`${year}-`) ? Number(today.slice(5, 7)) - 1 : null;
+  const mes = Number(sp.mes);
+  const focus = [desde, editing?.start_date].find((d) => d?.startsWith(`${year}-`));
+  const month = Number.isInteger(mes) && mes >= 1 && mes <= 12 ? mes - 1 : focus ? Number(focus.slice(5, 7)) - 1 : currentMonth ?? 0;
+  const keep = pending ? `&desde=${pending}` : "";
+
   const dayHref = (d: string) => {
     if (pending && d >= pending) return `${base}&desde=${pending}&hasta=${d}#${FORM_ID}`;
     const v = byDay.get(d);
@@ -110,9 +117,9 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
         <Kpi label="Próximas vacaciones" value={nextValue} icon={<Plane />} hint={nextHint} />
       </div>
 
-      <section data-panel="calendario" className="card">
+      <section data-panel="calendario" className="card max-md:[&_h2]:sr-only">
         <CardTitle title={`Calendario ${year}`}>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[11px] text-gray-500">
+          <div className="ml-auto flex flex-wrap items-center justify-end max-md:ml-0 max-md:justify-start gap-x-3 gap-y-1 text-2xs text-gray-500">
             {(Object.entries(VACATION_KINDS) as [VacationKind, (typeof VACATION_KINDS)[VacationKind]][]).map(([k, v]) => (
               <span key={k} className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${v.dot}`} />{v.label}</span>
             ))}
@@ -122,22 +129,28 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
           {pending ? (
             <>Inicio: <b className="text-gray-900">{fmtDate(pending)}</b>. Ahora pulsa el último día. <Link href={base} scroll={false} className="underline">Cancelar</Link></>
           ) : (
-            <>Pulsa el primer día y luego el último para añadir un periodo<span className="max-md:hidden">. Pulsa un día marcado para editarlo</span>.</>
+            <>Pulsa el primer día y luego el último para añadir un periodo. Pulsa un día marcado para editarlo.</>
           )}
         </p>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: 12 }, (_, i) => {
+        <MonthPager
+          key={year}
+          initial={month}
+          current={currentMonth}
+          todayHref={`/vacaciones?mes=${Number(today.slice(5, 7))}${keep}`}
+          prevHref={`/vacaciones?year=${year - 1}&mes=12${keep}`}
+          nextHref={`/vacaciones?year=${year + 1}&mes=1${keep}`}
+          months={Array.from({ length: 12 }, (_, i) => {
             const ym = `${year}-${String(i + 1).padStart(2, "0")}`;
             const offset = (asUTC(`${ym}-01`).getUTCDay() + 6) % 7;
             const days = eachDay(`${ym}-01`, `${ym}-${new Date(Date.UTC(year, i + 1, 0)).getUTCDate()}`);
             const free = days.filter((d) => byDay.get(d)?.kind === "vacaciones" && !isWeekend(d)).length;
-            return (
-              <div key={ym}>
-                <div className="mb-1.5 flex items-baseline justify-between">
+            return { title: `${monthName(ym)} ${year}`, note: free > 0 ? `${free} ${free === 1 ? "día" : "días"} de vacaciones` : undefined, content: (
+              <>
+                <div className="mb-1.5 flex max-md:hidden items-baseline justify-between">
                   <h3 className="text-xs font-semibold text-gray-900">{monthName(ym)}</h3>
-                  {free > 0 && <span className="font-mono text-[10px] text-teal-700">{free} d</span>}
+                  {free > 0 && <span className="font-mono text-3xs text-teal-700">{free} d</span>}
                 </div>
-                <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] text-gray-400">
+                <div className="grid grid-cols-7 gap-0.5 text-center text-3xs text-gray-400 max-md:gap-1">
                   {LETTERS.map((l) => <span key={l}>{l}</span>)}
                   {Array.from({ length: offset }, (_, j) => <span key={`x${j}`} />)}
                   {days.map((d) => {
@@ -151,13 +164,17 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
                           ? "text-gray-400 hover:bg-gray-100"
                           : "text-gray-700 hover:bg-gray-100";
                     const href = dayHref(d);
+                    const label = `${fmtDate(d, { weekday: "long", day: "numeric", month: "long" })}${v ? `: ${v.title} (${VACATION_KINDS[v.kind].label})` : ""}`;
                     return (
                       <Link
                         key={d}
                         href={href}
                         scroll={href.includes("#")}
-                        title={v ? `${v.title} (${VACATION_KINDS[v.kind].label})` : fmtDate(d, { weekday: "long", day: "numeric", month: "long" })}
-                        className={`flex aspect-square items-center justify-center rounded font-mono text-[10px] sm:text-[11px] ${cls} ${
+                        prefetch={false}
+                        title={label}
+                        aria-label={label}
+                        aria-current={d === today ? "date" : undefined}
+                        className={`flex aspect-square items-center justify-center rounded font-mono text-3xs max-md:rounded-lg max-md:text-sm sm:text-2xs ${cls} ${
                           d === today && !selected ? "font-semibold ring-1 ring-inset ring-gray-900" : ""
                         }`}
                       >
@@ -166,10 +183,10 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
                     );
                   })}
                 </div>
-              </div>
-            );
+              </>
+            ) };
           })}
-        </div>
+        />
       </section>
 
       <div className="grid gap-6 max-md:contents lg:grid-cols-3">
@@ -184,10 +201,10 @@ export default async function VacationsPage({ searchParams }: { searchParams: SP
                 const wd = workingDays(v, vacations);
                 const nat = naturalDays(v);
                 return (
-                  <li key={v.id} className={`flex flex-col gap-1 py-3 ${v.end_date < today ? "opacity-60" : ""}`}>
+                  <li key={v.id} className={`flex flex-col gap-1 py-3 ${v.end_date < today ? "text-gray-500" : ""}`}>
                     <div className="flex flex-wrap items-center gap-2">
                       {/* En el móvil, tocar el periodo lo abre para editarlo; en el ordenador están los botones. */}
-                      <Link href={`${base}&edit=${v.id}&vista=periodos`} scroll={false} className="min-w-0 flex-1 font-medium md:pointer-events-none">{v.title}</Link>
+                      <Link href={`${base}&edit=${v.id}&vista=periodos`} scroll={false} className="tap min-w-0 flex-1 font-medium md:pointer-events-none">{v.title}</Link>
                       <span className={`badge ${k.badge}`}>{k.label}</span>
                       <span className="flex gap-2 max-md:hidden">
                         <Link href={`${base}&edit=${v.id}#${FORM_ID}`} className="btn btn-sm">Editar</Link>

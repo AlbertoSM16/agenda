@@ -200,14 +200,14 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
               const date = addDays(week0, d);
               const done = doneByDate.get(date);
               const isToday = d === todayIdx;
-              const state = done ? { text: "✓ HECHO", cls: "text-emerald-600" }
+              const state = done ? { text: "✓ HECHO", cls: "text-emerald-700" }
                 : isToday ? { text: "● HOY", cls: "text-gray-600" }
                 : p?.sport === "descanso" ? { text: "DESCANSO", cls: "text-gray-400" }
-                : date < today && p ? { text: "✗ SALTADO", cls: "text-red-600" }
+                : date < today && p ? { text: "✗ SALTADO", cls: "text-red-700" }
                 : { text: p ? SPORTS[p.sport as Sport]?.label.toUpperCase() ?? "" : "LIBRE", cls: "text-gray-500" };
               return (
                 <div key={d} className={`rounded-xl border p-3 sm:p-3.5 ${isToday ? "border-gray-200 bg-gray-100" : "border-gray-200 bg-white"}`}>
-                  <div className={`mb-1 flex items-center justify-between font-mono text-[11px] ${state.cls}`}>
+                  <div className={`mb-1 flex items-center justify-between font-mono text-2xs ${state.cls}`}>
                     <span>{day.slice(0, 3).toUpperCase()}</span>
                     <span>{state.text}</span>
                   </div>
@@ -271,7 +271,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
                     <Link key={g.key} href={`/entrenos/${g.workoutId}`} className="card-inner flex flex-col justify-between gap-2 p-3.5 hover:border-gray-200 sm:flex-row sm:items-center">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="rounded border border-gray-200 bg-gray-100 px-2 py-0.5 font-mono text-[11px] text-gray-900">{g.title}</span>
+                          <span className="rounded border border-gray-200 bg-gray-100 px-2 py-0.5 font-mono text-2xs text-gray-900">{g.title}</span>
                           <span className="font-mono text-xs capitalize text-gray-500">{g.date.slice(0, 10) === today ? "Hoy" : fmtDate(g.date)}</span>
                         </div>
                         <p className="mt-1.5 text-sm font-semibold text-gray-900">{g.exercise}</p>
@@ -328,13 +328,13 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
         <div className="flex h-40 items-end gap-2">
           {weekly.map((w) => (
             <div key={w.start} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-              <span className="font-mono text-[10px] text-gray-500">{w.total ? fmtNum(w.total, 1) : ""}</span>
+              <span className="font-mono text-3xs text-gray-500">{w.total ? fmtNum(w.total, 1) : ""}</span>
               <div className="flex w-full flex-col-reverse overflow-hidden rounded-t" style={{ height: `${(w.total / maxWeek) * 100}%` }}>
                 {SPORT_ORDER.filter((s) => w.bySport.get(s)).map((s) => (
                   <div key={s} className={SPORTS[s].bar} style={{ height: `${((w.bySport.get(s) ?? 0) / w.total) * 100}%` }} title={`${SPORTS[s].label}: ${fmtNum(w.bySport.get(s), 1)} h`} />
                 ))}
               </div>
-              <span className="font-mono text-[10px] text-gray-500">{fmtDate(w.start, { day: "numeric", month: "numeric" })}</span>
+              <span className="font-mono text-3xs text-gray-500">{fmtDate(w.start, { day: "numeric", month: "numeric" })}</span>
             </div>
           ))}
         </div>
@@ -383,8 +383,8 @@ function SportTab({ href, active, children }: { href: string; active: boolean; c
     <Link
       href={href}
       scroll={false}
-      className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm transition-all max-md:px-3 ${
-        active ? "bg-gray-900 font-semibold text-white" : "border border-gray-200 bg-white font-medium text-gray-700 hover:text-white"
+      className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm transition-all max-md:min-h-11 max-md:px-3 ${
+        active ? "bg-gray-900 font-semibold text-white" : "border border-gray-200 bg-white font-medium text-gray-700 hover:text-gray-900"
       }`}
     >
       {children}

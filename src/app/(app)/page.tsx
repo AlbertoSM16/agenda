@@ -151,7 +151,7 @@ export default async function Dashboard() {
                       <input type="hidden" name="back" value="/" />
                       <button className={`flex w-full items-center justify-between gap-2.5 rounded-xl border p-2.5 text-left transition-colors ${done ? "border-gray-200 bg-surface opacity-60" : "border-gray-200 bg-surface hover:border-gray-200"}`}>
                         <span className="flex min-w-0 items-center gap-2.5">
-                          <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${done ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300"}`}>{done && "✓"}</span>
+                          <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-3xs max-md:h-6 max-md:w-6 ${done ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300"}`}>{done && "✓"}</span>
                           <span className={`truncate text-xs ${done ? "text-gray-400 line-through" : "text-gray-900"}`}>{t.title}</span>
                         </span>
                         <span className={`badge shrink-0 ${PRIORITIES[t.priority].color}`}>{t.due_time ? t.due_time.slice(0, 5) : PRIORITIES[t.priority].label}</span>
@@ -185,7 +185,7 @@ export default async function Dashboard() {
                   <div key={t.id} className="flex items-center justify-between rounded-xl border border-gray-200 bg-surface px-3 py-2">
                     <div className="min-w-0 pr-2">
                       <p className="truncate text-xs font-medium text-gray-900">{t.description || t.category}</p>
-                      <span className="text-[10px] capitalize text-gray-500">{t.category} · {fmtDate(t.date, { day: "2-digit", month: "short" })}</span>
+                      <span className="text-3xs capitalize text-gray-500">{t.category} · {fmtDate(t.date, { day: "2-digit", month: "short" })}</span>
                     </div>
                     <span className={`shrink-0 font-mono text-xs font-semibold ${KINDS[t.kind].color}`}>{KINDS[t.kind].sign}{eur(t.amount)}</span>
                   </div>
@@ -195,7 +195,7 @@ export default async function Dashboard() {
           </div>
           <div className="mt-4 flex items-center justify-between border-t border-gray-200 pt-3 text-xs">
             <span className="text-gray-500">Gasto desde la nómina</span>
-            <span className="font-mono font-medium text-red-600">−{eur(expense)}</span>
+            <span className="font-mono font-medium text-red-700">−{eur(expense)}</span>
           </div>
         </section>
 
@@ -216,7 +216,7 @@ export default async function Dashboard() {
                 const icon = done.length ? "✓" : p ? (p.sport === "descanso" ? "–" : SPORTS[p.sport].icon) : isToday ? "●" : "–";
                 return (
                   <div key={letter} className={`rounded-lg p-1.5 ${cls}`} title={done.map((w) => w.title).join(", ") || p?.title || WEEKDAYS[i]}>
-                    <div className="font-mono text-[10px]">{letter}</div>
+                    <div className="font-mono text-3xs">{letter}</div>
                     <div className="mt-0.5 text-xs">{icon}</div>
                   </div>
                 );
@@ -224,22 +224,22 @@ export default async function Dashboard() {
             </div>
             <div className="space-y-2.5">
               <div className="card-inner p-3">
-                <div className="text-[11px] capitalize text-gray-500">Running · {fmtDate(today, { month: "long" })}</div>
+                <div className="text-2xs capitalize text-gray-500">Running · {fmtDate(today, { month: "long" })}</div>
                 <div className="mt-0.5 font-mono text-lg font-bold text-gray-600">{runKm ? fmtKm(runKm) : "0 km"}</div>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="card-inner p-3">
-                  <div className="text-[11px] text-gray-500">Fuerza (mes)</div>
+                  <div className="text-2xs text-gray-500">Fuerza (mes)</div>
                   <div className="mt-0.5 font-mono text-lg font-bold text-gray-900">{gymCount}</div>
                 </div>
                 <div className="card-inner p-3">
-                  <div className="text-[11px] text-gray-500">Bici (mes)</div>
+                  <div className="text-2xs text-gray-500">Bici (mes)</div>
                   <div className="mt-0.5 font-mono text-lg font-bold text-gray-900">{rideKm ? fmtNum(rideKm / 1000) : 0}<span className="text-xs text-gray-500"> km</span></div>
                 </div>
               </div>
             </div>
           </div>
-          <p className="mt-4 text-[11px] text-gray-400">
+          <p className="mt-4 text-2xs text-gray-400">
             {weekHours ? fmtDuration(weekHours) : "0 min"} esta semana{plannedSessions ? ` · objetivo ${plannedSessions} sesiones` : ""}
           </p>
         </section>
@@ -260,10 +260,10 @@ export default async function Dashboard() {
                       <input type="hidden" name="id" value={t.id} />
                       <input type="hidden" name="done" value="1" />
                       <input type="hidden" name="back" value="/" />
-                      <button className="block h-4 w-4 rounded border border-gray-300 hover:border-gray-900" title="Marcar como hecha" aria-label="Marcar como hecha" />
+                      <button className="tap block h-4 w-4 rounded border border-gray-300 hover:border-gray-900 max-md:h-6 max-md:w-6" title="Marcar como hecha" aria-label="Marcar como hecha" />
                     </form>
                     <span className="flex-1 truncate text-xs text-gray-900">{t.title}</span>
-                    <span className={`font-mono text-[11px] ${overdue ? "font-semibold text-red-600" : "text-gray-500"}`}>
+                    <span className={`font-mono text-2xs ${overdue ? "font-semibold text-red-700" : "text-gray-500"}`}>
                       {overdue ? "Vencida" : fmtDate(t.due_date!, { weekday: "short", day: "numeric" })}
                     </span>
                   </li>
@@ -282,10 +282,10 @@ export default async function Dashboard() {
             <div>
               <p className="font-mono text-2xl font-bold text-gray-900">{eur(shopTotal)}</p>
               <p className="text-xs text-gray-500">{shop.length} deseo{shop.length === 1 ? "" : "s"} pendiente{shop.length === 1 ? "" : "s"}</p>
-              <Link href="/compras" className="text-xs text-gray-500 hover:text-gray-900">{superCount} cosa{superCount === 1 ? "" : "s"} en la lista del súper</Link>
+              <Link href="/compras" className="tap text-xs text-gray-500 hover:text-gray-900">{superCount} cosa{superCount === 1 ? "" : "s"} en la lista del súper</Link>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-gray-200 pt-3 text-center text-[11px] text-gray-500">
+          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-gray-200 pt-3 text-center text-2xs text-gray-500">
             <Link href="/vacaciones" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><TreePalm className="h-4 w-4 text-gray-600" />Vacaciones</Link>
             <Link href="/tareas" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><ListTodo className="h-4 w-4 text-gray-600" />Tarea</Link>
             <Link href="/entrenos?deporte=gimnasio#registro" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><Dumbbell className="h-4 w-4 text-gray-600" />Serie</Link>
@@ -320,7 +320,7 @@ export default async function Dashboard() {
               <div className="border-t border-gray-200 pt-3">
                 <div className="flex items-center justify-between text-xs text-gray-500">
                   <span>Te quedan en {year}</span>
-                  <span className={`font-mono ${vacLeft < 0 ? "text-red-600" : "text-gray-900"}`}>{fmtNum(vacLeft, 1)} de {fmtNum(vacAllowance, 1)} días</span>
+                  <span className={`font-mono ${vacLeft < 0 ? "text-red-700" : "text-gray-900"}`}>{fmtNum(vacLeft, 1)} de {fmtNum(vacAllowance, 1)} días</span>
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
                   <div className="h-full rounded-full bg-teal-500" style={{ width: `${vacPct}%` }} />

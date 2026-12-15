@@ -86,7 +86,7 @@ export default async function AvisosPage({ searchParams }: { searchParams: SP })
                   <p className="truncate text-sm font-medium text-gray-900">{l.title}</p>
                   {l.body && <p className="text-xs text-gray-500">{l.body}</p>}
                 </div>
-                <span className="shrink-0 font-mono text-[11px] text-gray-500">{fmtSent(l.sent_at)}</span>
+                <span className="shrink-0 font-mono text-2xs text-gray-500">{fmtSent(l.sent_at)}</span>
               </li>
             ))}
           </ul>
@@ -98,7 +98,7 @@ export default async function AvisosPage({ searchParams }: { searchParams: SP })
         <ul className="flex flex-col gap-2 text-sm">
           {checks.map((c) => (
             <li key={c.text} className="flex items-start gap-2">
-              {c.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />}
+              {c.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" /> : <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />}
               <span className={c.ok ? "text-gray-700" : "text-red-700"}>{c.text}</span>
             </li>
           ))}

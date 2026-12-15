@@ -51,10 +51,10 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Ahorro total" value={savings === null ? "—" : eur(savings)} icon={<PiggyBank />}
-          hint={savings === null ? <Link href="/finanzas?vista=saldos&saldos=1" className="underline">Cuadra tus saldos</Link> : "Lo que tienes en la hucha"} />
+          hint={savings === null ? <Link href="/finanzas?vista=saldos&saldos=1" className="tap inline-block underline">Cuadra tus saldos</Link> : "Lo que tienes en la hucha"} />
         <Kpi label="En planes" value={eur(pl.reserved)} icon={<Luggage />}
           hint={pl.active.length === 0 ? "Ningún plan activo" : `${pl.active.length} ${pl.active.length === 1 ? "plan activo" : "planes activos"}`} />
-        <Kpi label="Libre" value={free === null ? "—" : <span className={free < 0 ? "text-red-600" : ""}>{eur(free)}</span>} icon={<Wallet />}
+        <Kpi label="Libre" value={free === null ? "—" : <span className={free < 0 ? "text-red-700" : ""}>{eur(free)}</span>} icon={<Wallet />}
           hint={free !== null && free < 0 ? "Has repartido más de lo que tienes" : "Sin asignar a ningún plan"} />
         <Kpi label="Próximo plan" value={next ? whenLabel(today, next.start_date!).replace(/^./, (c) => c.toUpperCase()) : "—"} icon={<CalendarDays />}
           hint={next ? `${next.name} · ${fmtDate(next.start_date!)}` : "Sin fecha todavía"} />
@@ -78,7 +78,7 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
             ))}
             <li className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-gray-300" />Libre
-              <span className={`font-mono ${free! < 0 ? "text-red-600" : "text-gray-900"}`}>{eur(free)}</span>
+              <span className={`font-mono ${free! < 0 ? "text-red-700" : "text-gray-900"}`}>{eur(free)}</span>
             </li>
           </ul>
         </section>
@@ -149,7 +149,7 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
               </div>
               {free !== null && (
                 <p className="text-xs text-gray-500">
-                  Tienes <b className={`font-mono ${free < 0 ? "text-red-600" : "text-gray-900"}`}>{eur(free)}</b> de ahorro libre para repartir.
+                  Tienes <b className={`font-mono ${free < 0 ? "text-red-700" : "text-gray-900"}`}>{eur(free)}</b> de ahorro libre para repartir.
                 </p>
               )}
               <Field label="Notas">
@@ -190,7 +190,7 @@ function PlanCard({ plan: p, today }: { plan: PlanStatus; today: string }) {
       <div className="flex items-start gap-2">
         {/* En el móvil, tocar el nombre abre la edición. */}
         <Link href={`${BASE}?edit=${p.id}#${FORM_ID}`} scroll={false} className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold text-gray-900">{p.name}</h3>
+          <h2 className="truncate font-semibold text-gray-900">{p.name}</h2>
           <p className="text-xs text-gray-500">
             {p.start_date ? <>{fmtDate(p.start_date)} · {whenLabel(today, p.start_date)}</> : "Sin fecha"}
           </p>
