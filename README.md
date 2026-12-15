@@ -117,7 +117,9 @@ La sección **🏃 Entrenos** guarda tus sesiones de bici, carrera, gimnasio y n
 npm run garmin:login      # requiere Node 22.18 o superior
 ```
 
-Inicia sesión allí (con el código MFA si te lo pide), copia el bloque de texto que aparece y pégalo en **Entrenos → Plan B: pegar tokens**. El acceso dura alrededor de un año.
+Inicia sesión allí (con el código MFA si te lo pide), copia el bloque de texto que aparece y pégalo en **Entrenos → Plan B: pegar tokens**. Puedes hacerlo aunque Garmin siga apareciendo como conectado (**Volver a conectar**): no se pierde ningún entreno.
+
+**Cuánto dura la conexión:** la agenda renueva el acceso sola al sincronizar. Si pasas más de unos 30 días sin abrir Entrenos, Garmin puede pedirte que vuelvas a conectar. Si Garmin frena las peticiones (429), la agenda deja de insistir unas horas y te dice cuándo volverá a probar.
 
 ## Estructura
 
