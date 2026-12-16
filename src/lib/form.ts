@@ -6,6 +6,11 @@ export function str(fd: FormData, key: string): string | null {
   return t === "" ? null : t;
 }
 
+/** Texto de varias líneas (textarea): los navegadores envían \r\n. */
+export function text(fd: FormData, key: string): string | null {
+  return str(fd, key)?.replace(/\r\n?/g, "\n") ?? null;
+}
+
 export function num(fd: FormData, key: string): number | null {
   const v = str(fd, key);
   if (v === null) return null;

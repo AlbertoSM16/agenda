@@ -271,4 +271,13 @@ export interface PlanDay {
   details: string | null;
 }
 
+/** Cambios de una fecha sobre la rutina tipo; null = lo que diga la rutina. */
+export interface PlanSession {
+  date: string;
+  sport: PlanSport | null;
+  title: string | null;
+  details: string | null;
+  note: string | null;
+}
+
 export const WEEKDAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
