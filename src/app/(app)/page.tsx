@@ -5,9 +5,10 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, addMonths, asUTC, eur, fmtDate, fmtDuration, fmtKm, fmtNum, mondayOf, todayISO, weekdayOf } from "@/lib/format";
 import {
   KINDS, PRIORITIES, SPORTS, WEEKDAYS, paidFromAccount,
-  type PlanDay, type ShoppingItem, type Task, type Transaction, type Vacation, type Workout,
+  type PlanDay, type PlanSession, type ShoppingItem, type Task, type Transaction, type Vacation, type Workout,
 } from "@/lib/types";
 import { DEFAULT_ALLOWANCE, workingDays, yearSummary } from "@/lib/vacations";
+import { planFor, planSummary } from "@/lib/plan";
 import { toggleTask } from "@/lib/actions";
 import { ensureRecurring } from "@/lib/recurring";
 import { loadBalances } from "@/lib/balances";
@@ -31,13 +32,14 @@ export default async function Dashboard() {
   const pay = period(currentPeriodYm(paydays, today), paydays, today);
 
   const year = today.slice(0, 4);
-  const [tasks, txs, lastTxs, shopping, trainings, plan, bal, nextVac, yearVacs, allowance] = await Promise.all([
+  const [tasks, txs, lastTxs, shopping, trainings, plan, planSessions, bal, nextVac, yearVacs, allowance] = await Promise.all([
     supabase.from("tasks").select("*").not("due_date", "is", null).lte("due_date", addDays(today, 7)).order("due_date"),
     supabase.from("transactions").select("kind,amount,from_savings,payment_method").gte("date", pay.start).lt("date", pay.end),
     supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(5),
     supabase.from("shopping_items").select("estimated_price,list").eq("status", "pendiente"),
     supabase.from("workouts").select("id,sport,title,started_at,duration_s,distance_m").gte("started_at", since).order("started_at"),
     supabase.from("training_plan").select("*"),
+    supabase.from("training_sessions").select("date,sport,title,details,note").gte("date", week0).lte("date", addDays(week0, 6)),
     loadBalances(supabase),
     supabase.from("vacations").select("*").eq("kind", "vacaciones").gte("end_date", today).order("start_date").limit(1),
     supabase.from("vacations").select("*").lte("start_date", `${year}-12-31`).gte("end_date", `${year}-01-01`),
@@ -75,11 +77,12 @@ export default async function Dashboard() {
   const weekWs = ws.filter((w) => w.started_at.slice(0, 10) >= week0);
   const monthWs = ws.filter((w) => w.started_at.slice(0, 10) >= monthStart);
   const planDays = (plan.data ?? []) as PlanDay[];
-  const planByDay = new Map(planDays.map((p) => [p.weekday, p]));
   const todayIdx = weekdayOf(today);
-  const todayPlan = planByDay.get(todayIdx);
+  const ownDays = (planSessions.data ?? []) as PlanSession[];
+  const todayPlan = planFor(today, planDays, ownDays);
   const todayDone = weekWs.filter((w) => w.started_at.slice(0, 10) === today);
-  const plannedSessions = planDays.filter((p) => p.sport !== "descanso").length;
+  const plannedSessions = Array.from({ length: 7 }, (_, d) => planFor(addDays(week0, d), planDays, ownDays))
+    .filter((p) => p && p.sport !== "descanso").length;
   const runKm = monthWs.filter((w) => w.sport === "carrera").reduce((s, w) => s + Number(w.distance_m ?? 0), 0);
   const rideKm = monthWs.filter((w) => w.sport === "bici").reduce((s, w) => s + Number(w.distance_m ?? 0), 0);
   const gymCount = monthWs.filter((w) => w.sport === "gimnasio").length;
@@ -98,7 +101,7 @@ export default async function Dashboard() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <DbError message={dbError(payRes, recRes, tasks, txs, lastTxs, shopping, trainings, plan, bal.res, bal.movRes ?? {})} />
+      <DbError message={dbError(payRes, recRes, tasks, txs, lastTxs, shopping, trainings, plan, planSessions, bal.res, bal.movRes ?? {})} />
       <PageHeader title="Resumen general">
         {/* En el móvil, una fila deslizable; cada botón abre directamente el formulario. */}
         <div className="no-scrollbar flex gap-2 max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:overflow-x-auto max-md:px-4">
@@ -129,7 +132,7 @@ export default async function Dashboard() {
           href="/entrenos" accent="amber" label="Entrenamiento hoy" icon={<Flame className="h-4 w-4" />}
           value={<span className="font-sans text-base sm:text-xl">{todayDone[0]?.title ?? todayPlan?.title ?? "Sin plan"}</span>}
           extra={todayDone.length ? "✓ hecho" : WEEKDAYS[todayIdx]}
-          hint={<>{todayPlan?.details ?? (planDays.length ? "Día libre" : "Define tu plan semanal en Entrenamiento")} · <span className="font-mono text-gray-600">{weekWs.length}{plannedSessions ? `/${plannedSessions}` : ""}</span> esta semana</>}
+          hint={<><span className="font-mono text-gray-600">{weekWs.length}{plannedSessions ? `/${plannedSessions}` : ""}</span> esta semana · {todayPlan ? planSummary(todayPlan.details) || todayPlan.note || "Sin detalles" : planDays.length ? "Día libre" : "Define tu plan semanal en Entrenamiento"}</>}
         />
       </div>
 
@@ -207,7 +210,7 @@ export default async function Dashboard() {
               {DAY_LETTERS.map((letter, i) => {
                 const date = addDays(week0, i);
                 const done = weekWs.filter((w) => w.started_at.slice(0, 10) === date);
-                const p = planByDay.get(i);
+                const p = planFor(date, planDays, ownDays);
                 const isToday = date === today;
                 const cls = done.length
                   ? isToday ? "bg-gray-900 font-bold text-white  " : "border border-gray-200 bg-gray-100 text-gray-900"

@@ -1,22 +1,24 @@
 import Link from "next/link";
-import { CalendarRange, Dumbbell, PlusSquare, Save, Timer, TrendingUp } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Dumbbell, PlusSquare, Save, Timer, TrendingUp } from "lucide-react";
 import { dbError } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 import {
-  addDays, fmtClock, fmtDate, fmtDuration, fmtKm, fmtKmh, fmtNum, fmtPace, fmtTime, mondayOf, todayISO, weekdayOf,
+  addDays, fmtClock, fmtDate, fmtDuration, fmtKm, fmtKmh, fmtNum, fmtPace, fmtTime, mondayOf, todayISO,
 } from "@/lib/format";
-import { SPORTS, WEEKDAYS, isSport, type PlanDay, type Sport, type Workout } from "@/lib/types";
+import { SPORTS, WEEKDAYS, isSport, type PlanDay, type PlanSession, type Sport, type Workout } from "@/lib/types";
 import { SPORT_ORDER, addTo, emptyTotals, type Totals } from "@/lib/training";
+import { planFor } from "@/lib/plan";
 import { quickGymLog, savePlan, saveWorkout } from "@/lib/actions-entrenos";
 import { garminConfigured } from "@/lib/garmin/crypto";
 import { CardTitle, DbError, Empty, Field, PageHeader, Tabs } from "@/components/ui";
+import PlanDayCard from "@/components/PlanDayCard";
 import GarminCard from "@/components/GarminCard";
 import SubmitButton from "@/components/SubmitButton";
 import { SectionTabs, Sheet } from "@/components/mobile";
 
 export const maxDuration = 60;
 
-type SP = Promise<{ deporte?: string; garmin?: string; garmin_error?: string; n?: string; nuevo?: string; plan?: string; serie?: string; vista?: string }>;
+type SP = Promise<{ deporte?: string; garmin?: string; garmin_error?: string; n?: string; nuevo?: string; plan?: string; serie?: string; vista?: string; semana?: string }>;
 
 /** Apartados de Entrenos en el móvil (en el ordenador se ve todo junto). */
 const VISTAS = [
@@ -47,6 +49,10 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
   const firstWeek = addDays(week0, -7 * 7);
   const monthStart = `${today.slice(0, 7)}-01`;
   const since = firstWeek < monthStart ? firstWeek : monthStart;
+  // Semana que se ve en la planificación: la de hoy, o la de ?semana=AAAA-MM-DD.
+  const asked = sp.semana && /^\d{4}-\d{2}-\d{2}$/.test(sp.semana) && !Number.isNaN(Date.parse(sp.semana)) ? mondayOf(sp.semana) : week0;
+  const shownWeek = asked < firstWeek ? firstWeek : asked;
+  const weekHref = (monday: string) => `/entrenos?${monday === week0 ? "" : `semana=${monday}&`}vista=semana`;
   const supabase = await createClient();
 
   let list = supabase
@@ -56,11 +62,12 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
     .limit(60);
   if (sport) list = list.eq("sport", sport);
 
-  const [listRes, statsRes, accRes, planRes, setsRes, exRes] = await Promise.all([
+  const [listRes, statsRes, accRes, planRes, sessionsRes, setsRes, exRes] = await Promise.all([
     list,
     supabase.from("workouts").select("sport,started_at,duration_s,distance_m,elevation_gain_m,title").gte("started_at", since),
     supabase.from("garmin_accounts").select("display_name,last_sync_at,last_error,tokens_enc,mfa_state_enc,mfa_expires_at").maybeSingle(),
     supabase.from("training_plan").select("*").order("weekday"),
+    supabase.from("training_sessions").select("date,sport,title,details,note").gte("date", shownWeek).lte("date", addDays(shownWeek, 6)),
     sport === "gimnasio"
       ? supabase.from("workout_sets").select("workout_id,exercise_id,reps,weight_kg,is_warmup,exercises(name),workouts(started_at,title)").order("created_at", { ascending: false }).limit(80)
       : Promise.resolve({ data: [] }),
@@ -70,6 +77,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
   const stats = (statsRes.data ?? []) as Pick<Workout, "sport" | "started_at" | "duration_s" | "distance_m" | "elevation_gain_m" | "title">[];
   const acc = accRes.data;
   const plan = (planRes.data ?? []) as PlanDay[];
+  const sessions = (sessionsRes.data ?? []) as PlanSession[];
   const planByDay = new Map(plan.map((p) => [p.weekday, p]));
 
   // Totales semana/mes y horas por semana
@@ -82,8 +90,8 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
     if (d >= week0) {
       if (!week.has(w.sport)) week.set(w.sport, emptyTotals());
       addTo(week.get(w.sport)!, w);
-      doneByDate.set(d, [...(doneByDate.get(d) ?? []), w.title]);
     }
+    if (d >= shownWeek) doneByDate.set(d, [...(doneByDate.get(d) ?? []), w.title]);
     if (d >= monthStart) {
       if (!month.has(w.sport)) month.set(w.sport, emptyTotals());
       addTo(month.get(w.sport)!, w);
@@ -126,7 +134,6 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
     : sp.garmin === "desconectado" ? "Garmin desconectado."
     : sp.serie ? `Series de «${sp.serie}» guardadas en la sesión de hoy.`
     : null;
-  const todayIdx = weekdayOf(today);
   const editingPlan = sp.plan === "1";
   // Apartado abierto en el móvil.
   const vista = VISTAS.some((v) => v.id === sp.vista) ? sp.vista!
@@ -138,7 +145,7 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
 
   return (
     <div>
-      <DbError message={dbError(listRes, statsRes, accRes, planRes, setsRes, exRes)} />
+      <DbError message={dbError(listRes, statsRes, accRes, planRes, sessionsRes, setsRes, exRes)} />
       <PageHeader title="Entrenamiento">
         <Link href="/entrenos/ejercicios" className="btn"><TrendingUp className="h-4 w-4 text-gray-600" /> Progreso</Link>
         <Link href={`/entrenos?nuevo=1${sport ? `&deporte=${sport}` : ""}#nuevo`} className="btn border-gray-900 bg-gray-900 font-semibold text-white hover:bg-gray-900 hover:text-white max-md:hidden">
@@ -161,14 +168,24 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
             <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
               <CalendarRange className="h-4 w-4 text-gray-600" /> Planificación semanal
             </h2>
-            <p className="text-xs text-gray-500">Tu rutina tipo; se marca sola con los entrenos que haces cada día</p>
+            <p className="text-xs text-gray-500">Toca un día para ver la sesión entera; se marca sola con tus entrenos</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-fit rounded-full border border-gray-200 bg-gray-100 px-3 py-1 font-mono text-xs text-gray-900">Semana {isoWeek(today)}</span>
             {!editingPlan && <Link href="/entrenos?plan=1" scroll={false} className="btn btn-sm">{plan.length ? "Editar plan" : "Crear plan"}</Link>}
           </div>
         </div>
 
+        {!editingPlan && (plan.length > 0 || sessions.length > 0) && (
+          <div className="mb-3 flex items-center gap-2">
+            {shownWeek > firstWeek && <Link href={weekHref(addDays(shownWeek, -7))} scroll={false} className="btn btn-sm w-11 shrink-0 px-0 max-md:px-0" aria-label="Semana anterior"><ChevronLeft className="h-4 w-4" aria-hidden /></Link>}
+            <p className="min-w-0 flex-1 text-center md:flex-none md:px-2">
+              <span className="block text-sm font-semibold text-gray-900">{fmtDate(shownWeek, { day: "numeric", month: "short" })} – {fmtDate(addDays(shownWeek, 6), { day: "numeric", month: "short" })}</span>
+              <span className="block text-xs text-gray-500">{shownWeek === week0 ? "Esta semana" : `Semana ${isoWeek(shownWeek)}`}</span>
+            </p>
+            {shownWeek !== week0 && <Link href={weekHref(week0)} scroll={false} className="btn btn-sm shrink-0">Hoy</Link>}
+            <Link href={weekHref(addDays(shownWeek, 7))} scroll={false} className="btn btn-sm w-11 shrink-0 px-0 max-md:px-0" aria-label="Semana siguiente"><ChevronRight className="h-4 w-4" aria-hidden /></Link>
+          </div>
+        )}
         {editingPlan ? (
           <form action={savePlan} className="flex flex-col gap-2">
             {WEEKDAYS.map((day, d) => {
@@ -176,44 +193,41 @@ export default async function TrainingPage({ searchParams }: { searchParams: SP 
               return (
                 <div key={d} className="grid grid-cols-1 gap-2 rounded-xl border border-gray-200 bg-white p-2.5 sm:grid-cols-[6rem_9rem_1fr_1.5fr] sm:items-center">
                   <span className="font-mono text-xs uppercase text-gray-500">{day}</span>
-                  <select className="input py-2" name={`sport_${d}`} defaultValue={p?.sport ?? "gimnasio"}>
+                  <select className="input py-2" aria-label={`Tipo del ${day.toLowerCase()}`} name={`sport_${d}`} defaultValue={p?.sport ?? "gimnasio"}>
                     {SPORT_ORDER.map((s) => <option key={s} value={s}>{SPORTS[s].icon} {SPORTS[s].label}</option>)}
                     <option value="descanso">😴 Descanso</option>
                   </select>
-                  <input className="input py-2" name={`title_${d}`} defaultValue={p?.title ?? ""} placeholder="Pecho y tríceps, Series 6×1000…" />
-                  <input className="input py-2" name={`details_${d}`} defaultValue={p?.details ?? ""} placeholder="Press banca, fondos… (opcional)" />
+                  <input className="input py-2" aria-label={`Título del ${day.toLowerCase()}`} name={`title_${d}`} defaultValue={p?.title ?? ""} placeholder="Pecho y tríceps, Series 6×1000…" />
+                  <textarea className="input min-h-11 py-2" rows={Math.min(8, Math.max(2, p?.details?.split("\n").length ?? 2))} name={`details_${d}`} defaultValue={p?.details ?? ""} aria-label={`Ejercicios del ${day.toLowerCase()}`} placeholder="Press banca · 4×6–8 · 60 kg" />
                 </div>
               );
             })}
-            <p className="text-xs text-gray-400">Deja el título vacío en los días sin plan.</p>
+            <p className="text-xs text-gray-400">Esta es tu rutina de todas las semanas. Un ejercicio por línea, separando con « · » nombre, series y peso. Deja el título vacío en los días sin plan.</p>
             <div className="flex gap-2">
               <SubmitButton className="btn border-gray-900 bg-gray-900 font-semibold text-white hover:bg-gray-900 hover:text-white">Guardar plan</SubmitButton>
               <Link href="/entrenos" className="btn">Cancelar</Link>
             </div>
           </form>
-        ) : plan.length === 0 ? (
+        ) : plan.length === 0 && sessions.length === 0 ? (
           <Empty>Aún no tienes plan semanal. Pulsa «Crear plan» para definir tu rutina (gimnasio, rodajes, bici…).</Empty>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-7">
             {WEEKDAYS.map((day, d) => {
-              const p = planByDay.get(d);
-              const date = addDays(week0, d);
+              const date = addDays(shownWeek, d);
+              const p = planFor(date, plan, sessions);
               const done = doneByDate.get(date);
-              const isToday = d === todayIdx;
+              const isToday = date === today;
               const state = done ? { text: "✓ HECHO", cls: "text-emerald-700" }
                 : isToday ? { text: "● HOY", cls: "text-gray-600" }
                 : p?.sport === "descanso" ? { text: "DESCANSO", cls: "text-gray-400" }
                 : date < today && p ? { text: "✗ SALTADO", cls: "text-red-700" }
-                : { text: p ? SPORTS[p.sport as Sport]?.label.toUpperCase() ?? "" : "LIBRE", cls: "text-gray-500" };
+                : { text: p ? SPORTS[p.sport as Sport].label.toUpperCase() : "LIBRE", cls: "text-gray-500" };
               return (
-                <div key={d} className={`rounded-xl border p-3 sm:p-3.5 ${isToday ? "border-gray-200 bg-gray-100" : "border-gray-200 bg-white"}`}>
-                  <div className={`mb-1 flex items-center justify-between font-mono text-2xs ${state.cls}`}>
-                    <span>{day.slice(0, 3).toUpperCase()}</span>
-                    <span>{state.text}</span>
-                  </div>
-                  <p className="text-sm font-semibold text-gray-900">{p ? `${p.sport === "descanso" ? "😴" : SPORTS[p.sport as Sport].icon} ${p.title}` : "—"}</p>
-                  {(done || p?.details) && <p className="mt-1 text-xs text-gray-500 max-md:line-clamp-2">{done ? done.join(", ") : p?.details}</p>}
-                </div>
+                <PlanDayCard
+                  key={date} date={date} plan={p} changed={sessions.some((x) => x.date === date)}
+                  label={`${day.slice(0, 3).toUpperCase()} ${Number(date.slice(8))}`} heading={fmtDate(date, { weekday: "long", day: "numeric", month: "long" })}
+                  state={state} isToday={isToday} done={done?.join(", ") ?? null} back={weekHref(shownWeek)}
+                />
               );
             })}
           </div>

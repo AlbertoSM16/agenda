@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
-import { back, num, required, str } from "./form";
+import { back, num, required, str, text } from "./form";
 import { addDays, nowLocalISO, weekdayOf } from "./format";
-import { isSport } from "./types";
+import { isSport, type PlanDay, type PlanSession } from "./types";
+import { planFor } from "./plan";
 import { encrypt, decrypt } from "./garmin/crypto";
 import { parsePastedTokens, profileName } from "./garmin/api";
 import { login as garminSsoLogin, resumeMfa, type GarminTokens, type MfaState } from "./garmin/sso";
@@ -248,7 +249,7 @@ export async function savePlan(fd: FormData) {
     const title = str(fd, `title_${d}`);
     const sport = str(fd, `sport_${d}`) ?? "gimnasio";
     if (!title) { empty.push(d); continue; }
-    rows.push({ user_id: userId, weekday: d, sport: isSport(sport) || sport === "descanso" ? sport : "otro", title, details: str(fd, `details_${d}`) });
+    rows.push({ user_id: userId, weekday: d, sport: isSport(sport) || sport === "descanso" ? sport : "otro", title, details: text(fd, `details_${d}`) });
   }
   if (rows.length) {
     const { error } = await supabase.from("training_plan").upsert(rows, { onConflict: "user_id,weekday" });
@@ -260,6 +261,33 @@ export async function savePlan(fd: FormData) {
   }
   revalidatePath("/", "layout");
   redirect("/entrenos");
+}
+
+/** Guarda el plan de un solo día. Lo que coincide con la rutina tipo se deja a null, para que siga sus cambios. */
+export async function saveSession(fd: FormData) {
+  const supabase = await createClient();
+  const userId = await currentUserId(supabase);
+  const date = required(str(fd, "date"), "fecha");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Fecha no válida");
+
+  const { data: base, error: baseError } = await supabase
+    .from("training_plan").select("sport,title,details").eq("weekday", weekdayOf(date)).maybeSingle();
+  if (baseError) throw new Error(baseError.message);
+
+  const own = <T,>(value: T | null, routine: T | null | undefined) => (value === (routine ?? null) ? null : value);
+  const sport = str(fd, "sport");
+  const row = {
+    sport: own(isSport(sport) || sport === "descanso" ? sport : null, base?.sport),
+    title: own(str(fd, "title"), base?.title),
+    details: own(text(fd, "details"), base?.details),
+    note: text(fd, "note"),
+  };
+  const { error } = fd.get("reset") === "1" || Object.values(row).every((v) => v === null)
+    ? await supabase.from("training_sessions").delete().eq("date", date)
+    : await supabase.from("training_sessions").upsert({ user_id: userId, date, ...row }, { onConflict: "user_id,date" });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout");
+  redirect(back(fd, "/entrenos"));
 }
 
 /** Registro rápido: añade N series de un ejercicio a la sesión de gimnasio de hoy (la crea si no existe). */
@@ -280,7 +308,11 @@ export async function quickGymLog(fd: FormData) {
 
   let workoutId = existing?.id as string | undefined;
   if (!workoutId) {
-    const { data: plan } = await supabase.from("training_plan").select("title, sport").eq("weekday", weekdayOf(today)).maybeSingle();
+    const [{ data: routine }, { data: own }] = await Promise.all([
+      supabase.from("training_plan").select("*").eq("weekday", weekdayOf(today)),
+      supabase.from("training_sessions").select("date,sport,title,details,note").eq("date", today),
+    ]);
+    const plan = planFor(today, (routine ?? []) as PlanDay[], (own ?? []) as PlanSession[]);
     const { data, error } = await supabase
       .from("workouts")
       .insert({ user_id: userId, source: "manual", sport: "gimnasio", title: plan?.sport === "gimnasio" ? plan.title : str(fd, "title") ?? "Fuerza", started_at: now })

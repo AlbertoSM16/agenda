@@ -50,6 +50,8 @@
   /* Hoja inferior del móvil (components/mobile.tsx). */
   .sheet-up { animation: sheet-up 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
   @keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  /* Ventana de un día del plan (components/PlanDayCard.tsx): con ella abierta, la página de detrás no se mueve. */
+  html:has(.plan-dialog[open]) { overflow: hidden; }
   /* Barra fina de carga al cambiar de página (components/AppFeedback.tsx). */
   .nav-progress { transform-origin: left; animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) both; }
   @keyframes nav-progress { from { transform: scaleX(0); } to { transform: scaleX(0.95); } }
