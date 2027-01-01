@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "garmin:login": "node scripts/garmin-login.ts"
+    "start": "next start"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

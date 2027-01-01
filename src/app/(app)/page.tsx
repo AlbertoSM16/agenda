@@ -1,29 +1,25 @@
 import Link from "next/link";
-import { CheckSquare, Dumbbell, Flame, ListTodo, Plus, ShoppingCart, TreePalm, TrendingUp } from "lucide-react";
+import { CheckSquare, Flame, ListTodo, Plus, ShoppingCart, TreePalm, TrendingUp } from "lucide-react";
 import { dbError } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
-import { addDays, addMonths, asUTC, eur, fmtDate, fmtDuration, fmtKm, fmtNum, mondayOf, todayISO, weekdayOf } from "@/lib/format";
+import { addDays, addMonths, asUTC, eur, fmtDate, fmtNum, todayISO } from "@/lib/format";
 import {
-  KINDS, PRIORITIES, SPORTS, WEEKDAYS, paidFromAccount,
-  type PlanDay, type PlanSession, type ShoppingItem, type Task, type Transaction, type Vacation, type Workout,
+  KINDS, PRIORITIES, paidFromAccount,
+  type PlanDay, type PlanSession, type ShoppingItem, type Task, type Transaction, type Vacation,
 } from "@/lib/types";
 import { DEFAULT_ALLOWANCE, workingDays, yearSummary } from "@/lib/vacations";
 import { planFor, planSummary } from "@/lib/plan";
+import { TRAINING_APP } from "@/lib/links";
 import { toggleTask } from "@/lib/actions";
 import { ensureRecurring } from "@/lib/recurring";
 import { loadBalances } from "@/lib/balances";
 import { currentPeriodYm, loadPaydays, period, periodLabel } from "@/lib/periods";
 import { CardTitle, DbError, Empty, Kpi, PageHeader } from "@/components/ui";
 
-const DAY_LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
-
 export default async function Dashboard() {
   const supabase = await createClient();
   const today = todayISO();
   const ym = today.slice(0, 7);
-  const monthStart = `${ym}-01`;
-  const week0 = mondayOf(today);
-  const since = week0 < monthStart ? week0 : monthStart;
 
   const [{ paydays, res: payRes }, { res: recRes }] = await Promise.all([
     loadPaydays(supabase, addMonths(ym, -1), addMonths(ym, 1)),
@@ -37,9 +33,9 @@ export default async function Dashboard() {
     supabase.from("transactions").select("kind,amount,from_savings,payment_method").gte("date", pay.start).lt("date", pay.end),
     supabase.from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(5),
     supabase.from("shopping_items").select("estimated_price,list").eq("status", "pendiente"),
-    supabase.from("workouts").select("id,sport,title,started_at,duration_s,distance_m").gte("started_at", since).order("started_at"),
+    supabase.from("workouts").select("title").gte("started_at", today).lt("started_at", addDays(today, 1)).order("started_at").limit(1),
     supabase.from("training_plan").select("*"),
-    supabase.from("training_sessions").select("date,sport,title,details,note").gte("date", week0).lte("date", addDays(week0, 6)),
+    supabase.from("training_sessions").select("date,sport,title,details,note").eq("date", today),
     loadBalances(supabase),
     supabase.from("vacations").select("*").eq("kind", "vacaciones").gte("end_date", today).order("start_date").limit(1),
     supabase.from("vacations").select("*").lte("start_date", `${year}-12-31`).gte("end_date", `${year}-01-01`),
@@ -72,21 +68,10 @@ export default async function Dashboard() {
   const superCount = shopAll.length - shop.length;
   const shopTotal = shop.reduce((s, i) => s + Number(i.estimated_price ?? 0), 0);
 
-  // Entrenos
-  const ws = (trainings.data ?? []) as Pick<Workout, "id" | "sport" | "title" | "started_at" | "duration_s" | "distance_m">[];
-  const weekWs = ws.filter((w) => w.started_at.slice(0, 10) >= week0);
-  const monthWs = ws.filter((w) => w.started_at.slice(0, 10) >= monthStart);
+  // Entreno de hoy (el resto está en la app de entrenos)
   const planDays = (plan.data ?? []) as PlanDay[];
-  const todayIdx = weekdayOf(today);
-  const ownDays = (planSessions.data ?? []) as PlanSession[];
-  const todayPlan = planFor(today, planDays, ownDays);
-  const todayDone = weekWs.filter((w) => w.started_at.slice(0, 10) === today);
-  const plannedSessions = Array.from({ length: 7 }, (_, d) => planFor(addDays(week0, d), planDays, ownDays))
-    .filter((p) => p && p.sport !== "descanso").length;
-  const runKm = monthWs.filter((w) => w.sport === "carrera").reduce((s, w) => s + Number(w.distance_m ?? 0), 0);
-  const rideKm = monthWs.filter((w) => w.sport === "bici").reduce((s, w) => s + Number(w.distance_m ?? 0), 0);
-  const gymCount = monthWs.filter((w) => w.sport === "gimnasio").length;
-  const weekHours = weekWs.reduce((s, w) => s + Number(w.duration_s ?? 0), 0);
+  const todayPlan = planFor(today, planDays, (planSessions.data ?? []) as PlanSession[]);
+  const todayDone = ((trainings.data ?? []) as { title: string }[])[0];
 
   // Vacaciones (si aún no se ha ejecutado la migración 0012, la tarjeta no se muestra)
   const vacOk = !nextVac.error && !yearVacs.error;
@@ -107,7 +92,6 @@ export default async function Dashboard() {
         <div className="no-scrollbar flex gap-2 max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:overflow-x-auto max-md:px-4">
           <QuickAction href="/finanzas?nuevo=1#nuevo" color="emerald" label="Movimiento €" />
           <QuickAction href="/tareas?nuevo=1" color="sky" label="Tarea" />
-          <QuickAction href="/entrenos?deporte=gimnasio&vista=historial#registro" color="amber" label="Entreno" />
           <QuickAction href="/vacaciones?nuevo=1#vacacion-form" color="sky" label="Vacaciones" />
         </div>
       </PageHeader>
@@ -129,16 +113,16 @@ export default async function Dashboard() {
           hint={pendingToday[0] ? `Siguiente: ${pendingToday[0].due_time ? `${pendingToday[0].due_time.slice(0, 5)} · ` : ""}${pendingToday[0].title}` : "Nada pendiente para hoy"}
         />
         <Kpi
-          href="/entrenos" accent="amber" label="Entrenamiento hoy" icon={<Flame className="h-4 w-4" />}
-          value={<span className="font-sans text-base sm:text-xl">{todayDone[0]?.title ?? todayPlan?.title ?? "Sin plan"}</span>}
-          extra={todayDone.length ? "✓ hecho" : WEEKDAYS[todayIdx]}
-          hint={<><span className="font-mono text-gray-600">{weekWs.length}{plannedSessions ? `/${plannedSessions}` : ""}</span> esta semana · {todayPlan ? planSummary(todayPlan.details) || todayPlan.note || "Sin detalles" : planDays.length ? "Día libre" : "Define tu plan semanal en Entrenamiento"}</>}
+          href={TRAINING_APP} accent="amber" label="Hoy toca" icon={<Flame className="h-4 w-4" />}
+          value={<span className="font-sans text-base sm:text-xl">{todayDone?.title ?? todayPlan?.title ?? (planDays.length ? "Día libre" : "Sin plan")}</span>}
+          extra={todayDone ? "✓ hecho" : undefined}
+          hint={todayPlan ? planSummary(todayPlan.details) || todayPlan.note || "Abrir la app de entrenos" : "Abrir la app de entrenos"}
         />
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
         {/* Hoy */}
-        <section className="card flex flex-col justify-between lg:col-span-5">
+        <section className="card flex flex-col justify-between lg:col-span-6">
           <div>
             <CardTitle title="Hoy" accent="indigo" href="/tareas" />
             {dayItems === 0 ? (
@@ -177,7 +161,7 @@ export default async function Dashboard() {
         </section>
 
         {/* Últimos movimientos */}
-        <section className="card flex flex-col justify-between lg:col-span-4">
+        <section className="card flex flex-col justify-between lg:col-span-6">
           <div>
             <CardTitle title="Últimos movimientos" accent="emerald" href="/finanzas" linkLabel="Cuaderno" />
             {(lastTxs.data ?? []).length === 0 ? (
@@ -202,50 +186,6 @@ export default async function Dashboard() {
           </div>
         </section>
 
-        {/* Semana activa */}
-        <section className="card flex flex-col justify-between lg:col-span-3">
-          <div>
-            <CardTitle title="Semana activa" accent="amber" href="/entrenos" linkLabel="Abrir" />
-            <div className="mb-4 grid grid-cols-7 gap-1 text-center">
-              {DAY_LETTERS.map((letter, i) => {
-                const date = addDays(week0, i);
-                const done = weekWs.filter((w) => w.started_at.slice(0, 10) === date);
-                const p = planFor(date, planDays, ownDays);
-                const isToday = date === today;
-                const cls = done.length
-                  ? isToday ? "bg-gray-900 font-bold text-white  " : "border border-gray-200 bg-gray-100 text-gray-900"
-                  : isToday ? "border border-gray-200 bg-gray-100 text-gray-900"
-                  : date < today ? "border border-gray-200 bg-surface text-gray-400" : "border border-gray-200 bg-gray-100 text-gray-500";
-                const icon = done.length ? "✓" : p ? (p.sport === "descanso" ? "–" : SPORTS[p.sport].icon) : isToday ? "●" : "–";
-                return (
-                  <div key={letter} className={`rounded-lg p-1.5 ${cls}`} title={done.map((w) => w.title).join(", ") || p?.title || WEEKDAYS[i]}>
-                    <div className="font-mono text-3xs">{letter}</div>
-                    <div className="mt-0.5 text-xs">{icon}</div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="space-y-2.5">
-              <div className="card-inner p-3">
-                <div className="text-2xs capitalize text-gray-500">Running · {fmtDate(today, { month: "long" })}</div>
-                <div className="mt-0.5 font-mono text-lg font-bold text-gray-600">{runKm ? fmtKm(runKm) : "0 km"}</div>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="card-inner p-3">
-                  <div className="text-2xs text-gray-500">Fuerza (mes)</div>
-                  <div className="mt-0.5 font-mono text-lg font-bold text-gray-900">{gymCount}</div>
-                </div>
-                <div className="card-inner p-3">
-                  <div className="text-2xs text-gray-500">Bici (mes)</div>
-                  <div className="mt-0.5 font-mono text-lg font-bold text-gray-900">{rideKm ? fmtNum(rideKm / 1000) : 0}<span className="text-xs text-gray-500"> km</span></div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <p className="mt-4 text-2xs text-gray-400">
-            {weekHours ? fmtDuration(weekHours) : "0 min"} esta semana{plannedSessions ? ` · objetivo ${plannedSessions} sesiones` : ""}
-          </p>
-        </section>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
@@ -288,10 +228,9 @@ export default async function Dashboard() {
               <Link href="/compras" className="tap text-xs text-gray-500 hover:text-gray-900">{superCount} cosa{superCount === 1 ? "" : "s"} en la lista del súper</Link>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-gray-200 pt-3 text-center text-2xs text-gray-500">
+          <div className="mt-4 grid grid-cols-2 gap-2 border-t border-gray-200 pt-3 text-center text-2xs text-gray-500">
             <Link href="/vacaciones" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><TreePalm className="h-4 w-4 text-gray-600" />Vacaciones</Link>
             <Link href="/tareas" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><ListTodo className="h-4 w-4 text-gray-600" />Tarea</Link>
-            <Link href="/entrenos?deporte=gimnasio#registro" className="flex flex-col items-center gap-1 rounded-lg p-1.5 hover:bg-gray-100 hover:text-gray-900"><Dumbbell className="h-4 w-4 text-gray-600" />Serie</Link>
           </div>
         </section>
 

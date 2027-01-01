@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Mi Agenda",
     short_name: "Agenda",
-    description: "Tareas, finanzas, compras, vacaciones y entrenos",
+    description: "Tareas, finanzas, compras y vacaciones",
     lang: "es",
     start_url: "/",
     scope: "/",

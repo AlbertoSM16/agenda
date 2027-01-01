@@ -2,7 +2,7 @@
 
 Agenda personal web para volcar todo en un solo sitio:
 
-- **Resumen**: tareas de hoy y de la semana, balance del mes, entrenos, lista de compras y próximas vacaciones.
+- **Resumen**: tareas de hoy y de la semana, balance del mes, qué entreno toca hoy, lista de compras y próximas vacaciones.
 - **Tareas**: prioridad, fecha límite, estado, filtros (pendientes / hechas / todas).
 - **Finanzas**: gastos e ingresos diarios, balance mensual, gasto medio diario y desglose por categoría.
 - **Vacaciones**: calendario del año donde marcas vacaciones, festivos y asuntos propios. Cuenta los días laborables gastados y los que te quedan del cupo anual.
@@ -63,7 +63,7 @@ Notas:
 
 ### Avisos en el móvil
 
-Una tarea programada de Vercel pasa cada 15 minutos y manda los avisos que toquen. Garmin no se sincroniza ahí: sigue actualizándose al abrir Entrenos.
+Una tarea programada de Vercel pasa cada 15 minutos y manda los avisos que toquen.
 
 1. Ejecuta `supabase/migrations/0014_presupuestos_avisos.sql` en el SQL Editor de Supabase.
 2. En Vercel → Settings → Environment Variables añade:
@@ -94,32 +94,9 @@ Hay que crear el atajo una sola vez, en la app **Atajos → +**, con el nombre e
 
 La primera vez, iOS te pedirá permiso para abrir Atajos desde Safari y para acceder a Recordatorios.
 
-## 5. Entrenamientos y Garmin
+## 5. Entrenos
 
-La sección **🏃 Entrenos** guarda tus sesiones de bici, carrera, gimnasio y natación:
-- Resumen de la semana y del mes por deporte, horas por semana (últimas 8 semanas) e historial filtrable.
-- Detalle de cada entreno con las métricas de su deporte: ritmo/km en carrera, km/h y potencia en bici, ritmo/100 m y SWOLF en natación, vueltas, FC, efecto de entrenamiento, VO₂máx…
-- Gimnasio: series con ejercicio, repeticiones y peso, y la página **Ejercicios y progreso** con el 1RM estimado por sesión.
-- RPE y notas en cualquier entreno, y entrenos manuales.
-
-### Conectar Garmin (API no oficial)
-
-> ⚠️ Garmin no ofrece su API a particulares, así que se usa la **API no oficial** de Garmin Connect (la misma que usan proyectos como *garth*). Puede dejar de funcionar si Garmin cambia algo y no está permitida por sus términos de uso. Tu contraseña **no se guarda**: solo se usa una vez para obtener un acceso (token), que se guarda **cifrado** en Supabase.
-
-1. Ejecuta `supabase/migrations/0005_entrenos.sql` en el SQL Editor de Supabase.
-2. Genera una clave de cifrado con `openssl rand -base64 32` y guárdala como `GARMIN_TOKEN_KEY` en Vercel (*Settings → Environment Variables*) y en `.env.local`. Vuelve a desplegar. **No cambies la clave después**: si lo haces, tendrás que volver a conectar Garmin.
-3. En **Entrenos → Conectar con Garmin Connect** introduce tu email y contraseña de Garmin. Si tienes la verificación en dos pasos activada, te pedirá el código.
-4. La primera sincronización importa los últimos 6 meses. Después la agenda sincroniza sola cada vez que abres Entrenos (si ha pasado más de 1 h), y también puedes pulsar **Sincronizar ahora**.
-
-**Plan B: si Garmin bloquea el login desde Vercel** (error 403/429). Garmin a veces rechaza los inicios de sesión que llegan desde servidores. En ese caso, en tu ordenador:
-
-```bash
-npm run garmin:login      # requiere Node 22.18 o superior
-```
-
-Inicia sesión allí (con el código MFA si te lo pide), copia el bloque de texto que aparece y pégalo en **Entrenos → Plan B: pegar tokens**. Puedes hacerlo aunque Garmin siga apareciendo como conectado (**Volver a conectar**): no se pierde ningún entreno.
-
-**Cuánto dura la conexión:** la agenda renueva el acceso sola al sincronizar. Si pasas más de unos 30 días sin abrir Entrenos, Garmin puede pedirte que vuelvas a conectar. Si Garmin frena las peticiones (429), la agenda deja de insistir unas horas y te dice cuándo volverá a probar.
+Los entrenos, el plan semanal, el peso y Garmin están en su propia app: [entrenos-beryl.vercel.app](https://entrenos-beryl.vercel.app) (repo `AlbertoSM16/entrenos`). Usa la misma base de datos y el mismo usuario. Aquí solo queda la tarjeta **Hoy toca** del Resumen.
 
 ## Estructura
 
@@ -130,8 +107,6 @@ src/lib/actions.ts                  Server Actions (crear, editar, borrar…)
 src/lib/supabase/server.ts          cliente Supabase en el servidor
 src/lib/google.ts                   API de Google Calendar (OAuth y avisos de las tareas)
 src/app/api/google/…                conexión OAuth con Google
-src/lib/garmin/                     cliente de Garmin (login, cifrado de tokens, sincronización)
-scripts/garmin-login.ts             plan B: login de Garmin desde tu ordenador
-src/app/(app)/…                     páginas: resumen, tareas, finanzas, compras, vacaciones, entrenos
+src/app/(app)/…                     páginas: resumen, tareas, finanzas, compras, vacaciones
 src/components/                     componentes compartidos
 ```
