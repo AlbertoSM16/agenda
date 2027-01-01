@@ -9,7 +9,7 @@ import { deleteGoogleEvent, googleSession, revokeToken, taskHasSlot, upsertGoogl
 import { isKind, isPlanKind, isVacationKind, matchCategory, VACATION_KINDS, type Task, type Transaction } from "./types";
 import { back, num, required, str, withParam } from "./form";
 
-const TABLES = ["tasks", "transactions", "recurring_transactions", "shopping_items", "workouts", "exercises", "vacations", "budgets", "plans"] as const;
+const TABLES = ["tasks", "transactions", "recurring_transactions", "shopping_items", "vacations", "budgets", "plans"] as const;
 type Table = (typeof TABLES)[number];
 
 async function save(table: Table, fd: FormData, data: Record<string, unknown>, fallback: string) {

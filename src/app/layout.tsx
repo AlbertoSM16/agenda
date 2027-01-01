@@ -6,7 +6,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 
 export const metadata: Metadata = {
   title: "Mi Agenda",
-  description: "Agenda personal: tareas, finanzas, compras, vacaciones y entrenos",
+  description: "Agenda personal: tareas, finanzas, compras y vacaciones",
   // En el iPhone, "Añadir a pantalla de inicio" la abre a pantalla completa, sin las barras de Safari.
   appleWebApp: { capable: true, title: "Agenda", statusBarStyle: "default" },
   formatDetection: { telephone: false },

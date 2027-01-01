@@ -8,8 +8,7 @@ export const maxDuration = 60;
 /**
  * Tarea programada de Vercel (vercel.json → schedules, cada 15 minutos). Vercel la llama con
  * "Authorization: Bearer <CRON_SECRET>"; sin esa cabecera no hace nada.
- * Manda los avisos en el móvil (tareas, presupuestos, vacaciones). Garmin NO se sincroniza aquí:
- * el usuario prefiere que solo se actualice al abrir Entrenos (<AutoSync />).
+ * Manda los avisos en el móvil (tareas, presupuestos, vacaciones).
  */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;

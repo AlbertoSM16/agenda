@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Bell, CheckSquare, Dumbbell, LayoutGrid, Luggage, MoreHorizontal, ShoppingCart, TreePalm, UserRound, Wallet, type LucideIcon,
+  Bell, CheckSquare, LayoutGrid, Luggage, MoreHorizontal, ShoppingCart, TreePalm, UserRound, Wallet, type LucideIcon,
 } from "lucide-react";
 
 type Counts = { tasks: number };
@@ -14,7 +14,6 @@ const LINKS: Item[] = [
   { href: "/", label: "Resumen", icon: LayoutGrid, main: true },
   { href: "/tareas", label: "Tareas", icon: CheckSquare, badge: "tasks", main: true },
   { href: "/finanzas", label: "Finanzas", icon: Wallet, main: true },
-  { href: "/entrenos", label: "Entrenos", icon: Dumbbell, main: true },
   { href: "/planes", label: "Planes", icon: Luggage },
   { href: "/compras", label: "Compras", icon: ShoppingCart },
   { href: "/vacaciones", label: "Vacaciones", icon: TreePalm },
@@ -50,7 +49,7 @@ export default function Nav({ counts }: { counts: Counts }) {
   );
 }
 
-/** Barra inferior en móvil: 4 secciones principales + "Más". */
+/** Barra inferior en móvil: 3 secciones principales + "Más". */
 export function BottomNav({ counts }: { counts: Counts }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
